@@ -759,12 +759,17 @@ try{
     await dialog.getByRole('button',{name:'Explore the hall'}).click();
     await walk([0,3.82],[-3.10,3.82]);
     await action.getByText('Choose a floor').click();
-    await dialog.getByRole('button',{name:'East Tower · Floor 8',exact:true}).click();
+    const eastFloors=dialog.getByRole('group',{name:'East Tower'}).getByRole('button');
+    assert.deepEqual(await eastFloors.locator('small').allTextContents(),[
+      '112 / 114','212 / 214','312 / 314','412 / 414','512 / 514','612 / 614','712 / 714','812 / 814',
+    ]);
+    await storyPage.screenshot({path:'labs/story-dorm-room-numbers.png'});
+    await dialog.getByRole('button',{name:'East Tower · Floor 8 · Rooms 812 and 814',exact:true}).click();
     assert.deepEqual(await storyPage.evaluate(()=>campusDebug.storyDorm().neighbors),[
       {number:'812',occupied:false},{number:'814',occupied:true},
     ]);
     await action.getByText('Choose a floor').click();
-    await dialog.getByRole('button',{name:'West Tower · Floor 8',exact:true}).click();
+    await dialog.getByRole('button',{name:'West Tower · Floor 8 · Rooms 812 and 814',exact:true}).click();
     await panel.getByText('West Tower · Floor 8',{exact:true}).waitFor();
     await walk([-6.12,2.78]);
     await action.getByText('Knock on room 812').click();
@@ -772,7 +777,7 @@ try{
     assert.equal(await progress.textContent(),'0 / 2 rooms visited');
     await walk([-6.12,2.80],[-3.10,3.82]);
     await action.getByText('Choose a floor').click();
-    await dialog.getByRole('button',{name:'East Tower · Floor 3',exact:true}).click();
+    await dialog.getByRole('button',{name:'East Tower · Floor 3 · Rooms 312 and 314',exact:true}).click();
     await panel.getByText('East Tower · Floor 3 · 1 roommate',{exact:true}).waitFor();
     await walk([0,2.78],[-6.12,2.78]);
     await action.getByText('Knock on room 312').click();

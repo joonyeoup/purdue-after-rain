@@ -36,7 +36,7 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
   let currentSection=homeSection,currentFloor=homeFloor;
   const atHome=()=>currentSection===homeSection&&currentFloor===homeFloor;
   const floorLabel=()=>currentSection.name===dorm?'Floor '+currentFloor:currentSection.name+' · Floor '+currentFloor;
-  const doorNumber=room=>String(currentFloor)+room.id.slice(1);
+  const doorNumber=(room,floor=currentFloor)=>String(floor)+room.id.slice(1);
   const interior=new T.Scene();
   interior.background=new T.Color('#131a22');
   const camera=new T.OrthographicCamera(-7,7,5,-5,.1,65);
@@ -336,8 +336,13 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
       group.append(label);
       for(const floor of section.floors){
         const option=document.createElement('button');
-        option.type='button';option.textContent=String(floor);
-        option.setAttribute('aria-label',section.name+' · Floor '+floor);
+        option.type='button';
+        const numbers=neighbors.map(room=>doorNumber(room,floor));
+        const heading=document.createElement('span'),roomNumbers=document.createElement('small');
+        heading.textContent='Floor '+floor;
+        roomNumbers.textContent=numbers.join(' / ');
+        option.append(heading,roomNumbers);
+        option.setAttribute('aria-label',section.name+' · Floor '+floor+' · Rooms '+numbers.join(' and '));
         if(section===currentSection&&floor===currentFloor)option.setAttribute('aria-current','true');
         option.onclick=()=>{
           currentSection=section;currentFloor=floor;
