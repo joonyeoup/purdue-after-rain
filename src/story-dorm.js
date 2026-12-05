@@ -2,6 +2,7 @@ import * as T from 'three';
 import { landmarkBuilder } from './landmark-builder.js';
 import { person } from './people.js';
 import { dormBoxIds, neighborRoomIds } from './story-chapter-one.js';
+import { storyDormProfile } from './story-dorm-floors.js';
 
 const ownRoom={left:-4.2,right:4.2,front:-5.5,back:1.8};
 const hall={left:-8.1,right:8.1,front:1.8,back:4.75};
@@ -19,11 +20,21 @@ const boxSpecs=[
 const bay={x:0,z:-4.45};
 const roomDoor={x:0,z:1.76};
 const lobbyDoor={x:0,z:4.36};
+const floorPanel={x:-3.1,z:4.36};
 const accents=['#ad8259','#62838c','#9b6b65','#7d8769','#837385'];
 const within=(x,z,r,pad=.20)=>x>r.left+pad&&x<r.right-pad&&z>r.front+pad&&z<r.back-pad;
 const distance=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
 
-export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
+export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear}){
+  const profile=storyDormProfile(dorm);
+  const homeSection=profile.sections[0];
+  const homeFloor=3;
+  const roommate=roommates[0];
+  const triple=roommates.length===2;
+  let currentSection=homeSection,currentFloor=homeFloor;
+  const atHome=()=>currentSection===homeSection&&currentFloor===homeFloor;
+  const floorLabel=()=>currentSection.name===dorm?'Floor '+currentFloor:currentSection.name+' · Floor '+currentFloor;
+  const doorNumber=room=>String(currentFloor)+room.id.slice(1);
   const interior=new T.Scene();
   interior.background=new T.Color('#131a22');
   const camera=new T.OrthographicCamera(-7,7,5,-5,.1,65);
@@ -37,12 +48,18 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
   const accent=accents[[...dorm].reduce((sum,c)=>sum+c.charCodeAt(0),0)%accents.length];
   const player={x:0,z:.91,yaw:Math.PI};
   const target=new T.Vector3(0,0,-1.95);
-  const opened=new Set();
+  const openedByFloor=new Map();
+  function opened(){
+    const key=currentSection.name+'/'+currentFloor;
+    if(!openedByFloor.has(key))openedByFloor.set(key,new Set());
+    return openedByFloor.get(key);
+  }
   let active=false,held=null,walk=0,notice='',noticeLeft=0,action=null,nearRoom=null;
 
   const panel=document.getElementById('story-dorm-panel');
   const entrance=document.getElementById('story-dorm-entrance');
   const name=document.getElementById('story-dorm-name');
+  const floorName=document.getElementById('story-dorm-floor');
   const task=document.getElementById('story-dorm-task');
   const progress=document.getElementById('story-dorm-progress');
   const message=document.getElementById('story-dorm-message');
@@ -62,13 +79,25 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
     solids.push({left:x-w/2,right:x+w/2,front:z-d/2,back:z+d/2});
     builder.box(w,h,d,x,y,z,color);
   }
-  function bed(builder,x,z,color){
+  function bed(builder,x,z,color,upperColor){
     solid(builder,1.52,.37,2.53,x,.20,z,'#745949');
     builder.box(1.49,.21,2.48,x,.48,z,'#e7e2cb');
     builder.box(1.49,.11,1.70,x,.64,z+.32,color);
     builder.box(1.36,.11,.42,x,.65,z-.91,'#f6efe7');
     builder.box(1.52,.86,.12,x,.42,z-1.29,'#664d42');
     builder.box(1.52,.13,.14,x,.77,z-1.29,'#8e6d55');
+    if(upperColor){
+      for(const dx of [-.70,.70])for(const dz of [-1.19,1.19]){
+        builder.box(.085,1.56,.085,x+dx,.80,z+dz,'#775a45');
+      }
+      builder.box(1.52,.12,2.53,x,1.37,z,'#88634c');
+      builder.box(1.45,.15,2.43,x,1.50,z,'#eee7d5');
+      builder.box(1.45,.09,1.68,x,1.61,z+.32,upperColor);
+      builder.box(1.39,.10,.41,x,1.62,z-.91,'#f4eddf');
+      builder.box(.06,.22,1.29,x-.70,1.70,z+.36,'#775a45');
+      for(const dx of [-.69,-.32])builder.box(.05,1.34,.08,x+dx,.69,z+1.27,'#775a45');
+      for(const y of [.26,.51,.76,1.01,1.26])builder.box(.42,.047,.08,x-.51,y,z+1.27,'#a38263');
+    }
   }
   function desk(builder,x,z,wood){
     solid(builder,1.48,.76,.68,x,.39,z,wood);
@@ -94,15 +123,20 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
   function sign(text,x,y,z,width,height,colors=['#243440','#ffe4aa']){
     const canvas=document.createElement('canvas');
     canvas.width=384;canvas.height=96;
+    const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
+    const mesh=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map:texture,side:T.DoubleSide}));
+    mesh.position.set(x,y,z);
+    writeSign(mesh,text,colors);
+    return mesh;
+  }
+  function writeSign(mesh,text,colors=['#243440','#ffe4aa']){
+    const texture=mesh.material.map,canvas=texture.image;
     const ctx=canvas.getContext('2d');
     ctx.fillStyle=colors[0];ctx.fillRect(0,0,384,96);
     ctx.strokeStyle=colors[1];ctx.lineWidth=3;ctx.strokeRect(5,5,374,86);
     ctx.fillStyle=colors[1];ctx.font='700 41px system-ui, sans-serif';
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,192,49,350);
-    const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
-    const mesh=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map:texture,side:T.DoubleSide}));
-    mesh.position.set(x,y,z);
-    return mesh;
+    texture.needsUpdate=true;
   }
 
   floor(structure,0,-1.85,8.4,7.3,'#ad896d');
@@ -121,10 +155,11 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
   structure.box(.36,.47,.045,-2.76,1.55,-5.35,'#eee6d7');
   structure.box(.45,.25,.05,-2.39,1.47,-5.35,'#7d9691');
   bed(structure,-3,-3.58,accent);
-  bed(structure,3,-3.58,'#6e8292');
+  bed(structure,3,-3.58,'#6e8292',triple?'#b78467':undefined);
   desk(structure,-3.03,.45,'#956e52');
   desk(structure,3.03,.45,'#956e52');
-  solid(structure,.78,.98,.65,3.53,.49,-1.66,'#8b7159');
+  if(triple)desk(structure,3.32,-1.61,'#956e52');
+  else solid(structure,.78,.98,.65,3.53,.49,-1.66,'#8b7159');
   structure.box(1.52,.027,1.16,-1.94,.026,.63,'#677c78');
   structure.box(.43,.09,.34,-1.89,.10,.47,'#877083',0,.28);
   structure.box(.30,.08,.17,-1.57,.09,.80,'#b5aba0',0,-.24);
@@ -134,7 +169,7 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
   structure.box(2.84,.034,1.17,bay.x,.022,bay.z,'#7c8a66');
   structure.box(2.65,.038,.025,bay.x,.044,bay.z+.46,'#e1bf78');
   for(const x of [-.92,0,.92])structure.box(.55,.038,.025,x,.047,bay.z-.47,'#dfc182');
-  const roomModel=structure.finish(dorm+' double room');
+  const roomModel=structure.finish(dorm+(triple?' triple room':' double room'));
   const baySign=sign('BOX STORAGE',0,.77,-5.27,1.58,.39);
   roomModel.add(baySign);
 
@@ -144,6 +179,7 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
   for(const x of [-8.1,8.1])corridor.box(.13,.88,2.94,x,.42,3.25,'#9e9183');
   gate(corridor,0,4.65);
   corridor.box(1.28,.73,.14,0,.38,4.72,'#526c6d');
+  corridor.box(1.2,.58,.14,floorPanel.x,.32,4.72,'#586d78');
   for(const {x,accent:color,id} of neighbors){
     floor(corridor,x,-.80,3.9,5.20,'#9d7e6c');
     edgeWalls(corridor,x,-.80,3.90,5.20);
@@ -163,8 +199,14 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
     }
   }
   const hallModel=corridor.finish(dorm+' hall and neighbors');
-  for(const {x,id} of neighbors)hallModel.add(sign(id,x,.70,1.83,.56,.16));
+  const doorSigns=neighbors.map(room=>sign(doorNumber(room),room.x,.70,1.83,.56,.16));
+  hallModel.add(...doorSigns);
   hallModel.add(sign('LOBBY / OUTSIDE',0,.61,4.60,1.51,.33));
+  hallModel.add(sign('FLOORS',floorPanel.x,.54,4.60,1.10,.28));
+  const hallWallBuilder=landmarkBuilder(interior,{x:0,y:0,z:0},material);
+  hallWallBuilder.box(8.36,.52,.14,0,.25,1.8,'#aa9180');
+  hallWallBuilder.box(8.36,.045,.18,0,.51,1.8,'#806c61');
+  const hallWall=hallWallBuilder.finish('Corridor partition');
 
   const cartonModels=boxSpecs.map(spec=>{
     const b=landmarkBuilder(interior,{x:spec.x,y:0,z:spec.z},material);
@@ -175,11 +217,15 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
     b.box(.40,.016,.018,0,.075,.262,'#866342');
     return {...spec,model:b.finish(spec.title+' carton')};
   });
-  const roommateActor=person(roommate.jacket,roommate.skin,roommate.style);
-  roommateActor.model.position.set(1.99,.02,-4.55);
-  roommateActor.model.rotation.y=-.52;
-  roommateActor.pose(0,false);
-  interior.add(roommateActor.model);
+  const roommateActors=roommates.map((resident,i)=>{
+    const actor=person(resident.jacket,resident.skin,resident.style);
+    actor.model.name=resident.name;
+    actor.model.position.set(i===0?1.99:-1.99,.02,-4.55);
+    actor.model.rotation.y=i===0?-.52:.52;
+    actor.pose(0,false);
+    interior.add(actor.model);
+    return actor;
+  });
 
   function clearBoxes(){return moveIn.progress().boxes.length===dormBoxIds.length;}
   function canTour(){return moveIn.progress().hallChoice==='explore';}
@@ -194,7 +240,9 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
   }
   function enter(fromOutside=false){
     active=true;held=null;action=null;nearRoom=null;
-    for(const id of moveIn.progress().visited)opened.add(id);
+    currentSection=homeSection;currentFloor=homeFloor;
+    for(const id of moveIn.progress().visited)opened().add(id);
+    for(const [index,room] of neighbors.entries())writeSign(doorSigns[index],doorNumber(room));
     syncCartons();
     const atLobby=fromOutside&&canTour();
     player.x=0;player.z=atLobby?3.81:.91;player.yaw=Math.PI;
@@ -206,7 +254,8 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
     panel.hidden=false;
     entrance.hidden=true;
     name.textContent=dorm;
-    say(clearBoxes()?'Your boxes are stored.':roommate.name+': Let’s put these boxes on the mat by the window.');
+    say(clearBoxes()?'Your boxes are stored.':roommates.map(resident=>resident.name).join(' and ')+
+      ': Let’s put these boxes on the mat by the window.');
     updateHud();
   }
   function exit(){
@@ -216,18 +265,20 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
   }
   function hasPassage(x,z,center){return Math.abs(x-center)<.56&&Math.abs(z-roomDoor.z)<.36;}
   function blocked(x,z){
-    const inMain=within(x,z,ownRoom)||(canTour()&&hasPassage(x,z,0));
-    const inNeighbor=neighbors.some(room=>opened.has(room.id)&&(hasPassage(x,z,room.x)||
+    const inMain=atHome()&&(within(x,z,ownRoom)||(canTour()&&hasPassage(x,z,0)));
+    const doors=opened();
+    const inNeighbor=neighbors.some(room=>doors.has(room.id)&&(hasPassage(x,z,room.x)||
       within(x,z,{left:room.x-1.95,right:room.x+1.95,front:-3.4,back:1.8})));
     if(!inMain&&!inNeighbor&&!(canTour()&&within(x,z,hall)))return true;
     if(solids.some(r=>x>=r.left-.17&&x<=r.right+.17&&z>=r.front-.17&&z<=r.back+.17))return true;
-    return cartonModels.some(carton=>carton!==held&&Math.abs(carton.model.position.x-x)<.43&&Math.abs(carton.model.position.z-z)<.39);
+    return atHome()&&cartonModels.some(carton=>carton!==held&&Math.abs(carton.model.position.x-x)<.43&&Math.abs(carton.model.position.z-z)<.39);
   }
   function showChoice(){
     if(!clearBoxes()||canTour())return;
     dialogTitle.textContent=roommate.name;
     dialogWhen.textContent=dorm+' · Move-in day';
     dialogLine.textContent='That’s the last box. I heard people down the hall setting up their rooms. Want to take a look, or get settled here?';
+    choices.classList.remove('story-floor-options');
     choices.replaceChildren();
     for(const [value,label] of [['explore','Explore the hall'],['stay','Stay in your room']]){
       const option=document.createElement('button');
@@ -240,6 +291,41 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
       };
       choices.append(option);
     }
+    clear();
+    open(dialog);
+  }
+  function showFloorPicker(){
+    dialogTitle.textContent='Choose a floor';
+    dialogWhen.textContent=dorm+' · '+floorLabel();
+    dialogLine.textContent=(profile.note??'The floor ranges follow the published building sections.')+' Door numbers are for the game.';
+    choices.classList.add('story-floor-options');
+    choices.replaceChildren();
+    for(const section of profile.sections){
+      const group=document.createElement('fieldset'),label=document.createElement('legend');
+      label.textContent=section.name;
+      group.append(label);
+      for(const floor of section.floors){
+        const option=document.createElement('button');
+        option.type='button';option.textContent=String(floor);
+        option.setAttribute('aria-label',section.name+' · Floor '+floor);
+        if(section===currentSection&&floor===currentFloor)option.setAttribute('aria-current','true');
+        option.onclick=()=>{
+          currentSection=section;currentFloor=floor;
+          nearRoom=null;
+          for(const [index,room] of neighbors.entries())writeSign(doorSigns[index],doorNumber(room));
+          dialog.close();
+          say(floorLabel()+(atHome()?' · Your room is on this floor.':' · Knock on either door to look inside.'));
+          updateHud();
+        };
+        group.append(option);
+      }
+      choices.append(group);
+    }
+    const reference=document.createElement('a');
+    reference.href=profile.source;reference.target='_blank';reference.rel='noopener noreferrer';
+    reference.className='story-note';
+    reference.textContent='Residence reference';
+    choices.append(reference);
     clear();
     open(dialog);
   }
@@ -256,9 +342,11 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
     }
     if(!canTour())return distance(player,roomDoor)<1.38?{type:'decide',label:'Talk about exploring the hall'}:null;
     if(distance(player,lobbyDoor)<1.02)return {type:'exit',label:'Go outside'};
+    if(distance(player,floorPanel)<1.15)return {type:'floor',label:'Choose a floor'};
+    const doors=opened();
     for(const room of neighbors){
-      if(player.z>2&&distance(player,{x:room.x,z:roomDoor.z})<1.38&&!opened.has(room.id)){
-        return {type:'knock',label:'Knock on room '+room.id,room};
+      if(player.z>2&&distance(player,{x:room.x,z:roomDoor.z})<1.38&&!doors.has(room.id)){
+        return {type:'knock',label:'Knock on room '+doorNumber(room),room};
       }
     }
     return null;
@@ -280,9 +368,10 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
         if(clearBoxes())showChoice();
         break;
       case 'decide':showChoice();break;
+      case 'floor':showFloorPicker();break;
       case 'knock':
-        opened.add(current.room.id);
-        say('Come in! The door to '+current.room.id+' is open.');
+        opened().add(current.room.id);
+        say('Come in! The door to '+doorNumber(current.room)+' is open.');
         break;
       case 'exit':leave();break;
     }
@@ -306,9 +395,10 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
       held.model.position.set(player.x+Math.sin(player.yaw)*.48,.79,player.z+Math.cos(player.yaw)*.48);
       held.model.rotation.y=player.yaw;
     }
-    const room=neighbors.find(room=>opened.has(room.id)&&Math.abs(player.x-room.x)<1.8&&player.z<1.42);
+    const doors=opened();
+    const room=neighbors.find(room=>doors.has(room.id)&&Math.abs(player.x-room.x)<1.8&&player.z<1.42);
     if(room&&room!==nearRoom){
-      if(!moveIn.progress().visited.includes(room.id)){
+      if(atHome()&&!moveIn.progress().visited.includes(room.id)){
         moveIn.visit(room.id);
         say(moveIn.progress().visited.length===neighbors.length?
           'Both rooms visited. You can keep exploring or go outside.':room.title+' · '+room.details);
@@ -320,6 +410,8 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
     const {boxes,visited}=moveIn.progress();
     action=findAction();
     const touring=canTour();
+    const where=floorLabel()+(atHome()?' · '+(triple?'2 roommates':'1 roommate'):'');
+    write(floorName,where);
     write(task,clearBoxes()?(touring?(visited.length===neighbors.length?'Move-in preview complete':'Meet the neighbors'):'Boxes stored'):'Move the boxes');
     write(progress,touring?visited.length+' / '+neighbors.length+' rooms visited':boxes.length+' / '+dormBoxIds.length+' boxes stored');
     const hint=held?'Carrying '+held.title.toLowerCase()+' · walk to the striped mat.':
@@ -333,6 +425,10 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
     if(!paused)move(dt,strafe,forward);
     noticeLeft=Math.max(0,noticeLeft-dt);
     hallModel.visible=canTour();
+    const home=atHome();
+    roomModel.visible=home;hallWall.visible=!home;
+    for(const actor of roommateActors)actor.model.visible=home;
+    for(const carton of cartonModels)carton.model.visible=home;
     updateHud();
     const aspect=renderer.domElement.width/Math.max(1,renderer.domElement.height);
     const height=Math.max(8.5,9.6/aspect);
@@ -352,5 +448,6 @@ export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
   }
   button.addEventListener('click',interact);
   return {enter,exit,interact,draw,entrance,get active(){return active;},
-    snapshot:()=>({x:player.x,z:player.z,held:held?.id??null,action:action?.type??null,opened:[...opened]})};
+    snapshot:()=>({x:player.x,z:player.z,held:held?.id??null,action:action?.type??null,opened:[...opened()],
+      floor:currentFloor,section:currentSection.name,roommates:roommates.map(resident=>resident.name),beds:profile.beds})};
 }

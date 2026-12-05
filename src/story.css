@@ -87,6 +87,7 @@ body.story-dorm #touch{justify-content:flex-start}
 .story-dorm-taskcard small{display:block;color:var(--gold);font-size:.76rem;font-weight:720}
 .story-dorm-taskcard h2{font-size:1.1rem;margin:.22rem 0 .36rem}
 #story-dorm-progress{font-size:.83rem;color:#f6d8a0;font-weight:650}
+.story-dorm-taskcard .story-dorm-floor{font-size:.75rem;color:#ded6c9;margin:.20rem 0 .45rem}
 #story-dorm-message{font-size:.78rem;line-height:1.35;margin:.36rem 0 0}
 #story-dorm-interact,#story-dorm-entrance{
   position:absolute;bottom:109px;left:50%;transform:translateX(-50%);
@@ -106,3 +107,13 @@ body.story-dorm #touch{justify-content:flex-start}
   .story-dorm-taskcard{top:52px;padding:7px 10px}
   .story-dorm-taskcard h2{font-size:.93rem;margin:.12rem 0 .18rem}
 }
+.story-floor-options{display:grid}
+.story-floor-options fieldset{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(36px,1fr));gap:5px;
+  margin:0;padding:.35rem .55rem .6rem;border:1px solid var(--edge);border-radius:7px;
+}
+.story-floor-options legend{color:var(--gold);font-size:.78rem;padding:0 .25rem}
+.story-floor-options a{color:var(--gold);justify-self:start}
+#story-scene .story-floor-options button{width:auto;min-height:38px;padding:.28rem .36rem}
+.story-floor-options button[aria-current]{border-color:var(--gold);color:var(--gold)}
+@media(pointer:coarse){#story-scene .story-floor-options button{min-height:44px}}

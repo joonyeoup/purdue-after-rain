@@ -1,3 +1,5 @@
+import { storyDormProfile } from './story-dorm-floors.js';
+
 export const housingSource='https://www.housing.purdue.edu/my-housing/options/residence-halls/index.html';
 export const dormBoxIds=['books','bedding','supplies'];
 export const neighborRoomIds=['312','314'];
@@ -14,12 +16,19 @@ export function dormsFor(gender){
 }
 
 const roommates={
-  Man:{name:'Eli',major:'Computer Science',jacket:'#345c78',skin:'#b98a68',style:6},
-  Woman:{name:'Maya',major:'Industrial Engineering',jacket:'#774667',skin:'#996746',style:14},
+  Man:[
+    {name:'Eli',major:'Computer Science',jacket:'#345c78',skin:'#b98a68',style:6},
+    {name:'Noah',major:'Civil Engineering',jacket:'#bd754a',skin:'#795039',style:3},
+  ],
+  Woman:[
+    {name:'Maya',major:'Industrial Engineering',jacket:'#774667',skin:'#996746',style:14},
+    {name:'Riley',major:'Psychological Sciences',jacket:'#3d7e71',skin:'#bb825c',style:9},
+  ],
 };
 
-export function roommateFor(gender){
-  return Object.hasOwn(roommates,gender)?roommates[gender]:null;
+export function roommatesFor(gender,dorm){
+  const profile=storyDormProfile(dorm);
+  return profile&&Object.hasOwn(roommates,gender)?roommates[gender].slice(0,profile.roommateCount):[];
 }
 
 export function newFirstWeek(){

@@ -2086,7 +2086,7 @@ async function boot(){
     const storyTargets=new Map();
     story=campusStory({
       open,
-      start(dorm,major,roommate,moveIn){
+      start(dorm,major,roommates,moveIn){
         onlineSetting.checked=false;onlineSetting.disabled=true;online.setEnabled(false);
         selectedMajor=majorById(major);settingsMajor.disabled=true;syncMajor();
         start();
@@ -2097,7 +2097,7 @@ async function boot(){
           const doorway=[position.x,position.z];
           nearStoryDorm=()=>!storyDorm.active&&playing&&!indoors&&!bus&&!riding&&!anchor&&!policeChase&&!isCaught()&&
             ampmArrest===null&&grounded&&distanceTo(doorway)<4.4;
-          storyDorm=createStoryDorm({dorm,avatar,roommate,moveIn,open,clear,leave(){
+          storyDorm=createStoryDorm({dorm,avatar,roommates,moveIn,open,clear,leave(){
             storyDorm.exit();
             scene.add(avatar.model);
             travel(place);

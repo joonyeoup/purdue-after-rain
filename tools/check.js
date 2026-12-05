@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { crouchFlag, punchFlag, waveFlag } from '../src/emotes.js';
 import { chapterCount, completeObjective, curriculum, newStory, objective, readStory, report, storyKey } from '../src/story.js';
-import { dormBoxIds, dormsFor } from '../src/story-chapter-one.js';
+import { dormBoxIds, dormsFor, roommatesFor, supportedDorms } from '../src/story-chapter-one.js';
+import { storyDormProfile } from '../src/story-dorm-floors.js';
 import { majors, studentProfile } from '../src/majors.js';
 import { roomMessage, roomPlayer } from '../server/room.js';
 import { campusWeather } from '../src/climate.js';
@@ -48,6 +49,17 @@ for(const major of majors){
   }
 }
 assert.equal(chapterCount,8);
+for(const dorm of supportedDorms){
+  const profile=storyDormProfile(dorm);
+  const roommateCount=['Shreve Hall','Earhart Hall','McCutcheon Hall'].includes(dorm)?1:2;
+  const gender=dormsFor('Man').includes(dorm)?'Man':'Woman';
+  assert.equal(roommatesFor(gender,dorm).length,roommateCount);
+  assert.ok(profile.sections.every(section=>section.floors.includes(3)));
+  assert.ok(profile.beds>0);
+}
+assert.deepEqual(storyDormProfile('Meredith Hall').sections[0].floors,[1,2,3]);
+assert.deepEqual(storyDormProfile('Meredith South').sections.map(section=>section.floors.length),[8,6,6]);
+assert.deepEqual(storyDormProfile('Windsor Halls').sections.map(section=>section.floors.length),[3,4,3,3,3]);
 const preview=newStory({name:'Test Sawyer',major:'cm',gender:'Woman',dorm:'Meredith South'});
 const previewSchedule=curriculum(preview.major);
 assert.equal(objective(preview,previewSchedule).label,'Move the boxes');
@@ -691,11 +703,12 @@ try{
     await hall.selectOption('Shreve Hall');
     await storyPage.screenshot({path:`labs/story-desktop-setup.png`});
     await setup.getByRole('button',{name:'Move in'}).click();
-    const panel=storyPage.locator('#story-dorm-panel');
+    let panel=storyPage.locator('#story-dorm-panel');
     let action=storyPage.locator('#story-dorm-interact');
     let dialog=storyPage.locator('#story-scene');
     let progress=storyPage.locator('#story-dorm-progress');
     await panel.getByText('Shreve Hall',{exact:true}).waitFor();
+    await panel.getByText('East Tower · Floor 3 · 1 roommate',{exact:true}).waitFor();
     assert.equal(await progress.textContent(),'0 / 3 boxes stored');
     assert.ok(await storyPage.locator('#map-button').isHidden());
     await storyPage.screenshot({path:'labs/story-dorm-start.png'});
@@ -724,6 +737,7 @@ try{
     assert.equal(await progress.textContent(),'1 / 3 boxes stored');
     await storyPage.close();
     ({page:storyPage,setup,journal}=await openStoryPage());
+    panel=storyPage.locator('#story-dorm-panel');
     action=storyPage.locator('#story-dorm-interact');
     dialog=storyPage.locator('#story-scene');
     progress=storyPage.locator('#story-dorm-progress');
@@ -743,6 +757,18 @@ try{
     await walk([0,-3.47],[0,.88]);
     await action.getByText('Talk about exploring the hall').click();
     await dialog.getByRole('button',{name:'Explore the hall'}).click();
+    await walk([0,3.82],[-3.10,3.82]);
+    await action.getByText('Choose a floor').click();
+    await dialog.getByRole('button',{name:'West Tower · Floor 8',exact:true}).click();
+    await panel.getByText('West Tower · Floor 8',{exact:true}).waitFor();
+    await walk([-6.12,2.78]);
+    await action.getByText('Knock on room 812').click();
+    await walk([-6.12,1.0]);
+    assert.equal(await progress.textContent(),'0 / 2 rooms visited');
+    await walk([-6.12,2.80],[-3.10,3.82]);
+    await action.getByText('Choose a floor').click();
+    await dialog.getByRole('button',{name:'East Tower · Floor 3',exact:true}).click();
+    await panel.getByText('East Tower · Floor 3 · 1 roommate',{exact:true}).waitFor();
     await walk([0,2.78],[-6.12,2.78]);
     await action.getByText('Knock on room 312').click();
     await walk([-6.12,1.0]);
@@ -798,6 +824,17 @@ try{
     await storyPage.locator('#story-button').click();
     await journal.getByRole('button',{name:'Attend commencement'}).click();
     await journal.getByRole('heading',{name:'Graduated'}).waitFor();
+    await storyPage.evaluate(key=>localStorage.removeItem(key),storyKey);
+    await storyPage.close();
+    ({page:storyPage,setup}=await openStoryPage());
+    await setup.getByLabel('Name').fill('Harper');
+    await setup.locator('#story-profile select[name=gender]').selectOption('Woman');
+    await setup.getByLabel('Residence hall').selectOption('Meredith South');
+    await setup.getByLabel('Major').selectOption('cm');
+    await setup.getByRole('button',{name:'Move in'}).click();
+    await storyPage.getByText('Section A · Floor 3 · 2 roommates',{exact:true}).waitFor();
+    assert.deepEqual(await storyPage.evaluate(()=>campusDebug.storyDorm().roommates),['Maya','Riley']);
+    await storyPage.screenshot({path:'labs/story-dorm-triple.png'});
     assert.deepEqual(storyErrors,[]);
     await storyContext.close();
     console.log('Story Mode checks passed');

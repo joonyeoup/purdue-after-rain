@@ -1,7 +1,7 @@
 import { majors, majorById } from './majors.js';
 import { chapterCount, completeObjective, creditsToGraduate, curriculum, genders, legacySemesters, newStory,
   objective, readStory, report, storyKey } from './story.js';
-import { dormBoxIds, dormsFor, housingSource, neighborRoomIds, roommateFor } from './story-chapter-one.js';
+import { dormBoxIds, dormsFor, housingSource, neighborRoomIds, roommatesFor } from './story-chapter-one.js';
 
 export function campusStory({open,start,near,route,travel,clearRoute}){
   const get=id=>document.getElementById('story-'+id);
@@ -40,7 +40,7 @@ export function campusStory({open,start,near,route,travel,clearRoute}){
     persist();
     setup.close();
     get('button').hidden=hint.hidden=false;
-    start(story.dorm,story.major,story.firstWeek?roommateFor(story.gender):null,story.firstWeek?moveIn:null);
+    start(story.dorm,story.major,story.firstWeek?roommatesFor(story.gender,story.dorm):[],story.firstWeek?moveIn:null);
     syncHint();
   }
   function changeMoveIn(change){
