@@ -759,6 +759,11 @@ try{
     await dialog.getByRole('button',{name:'Explore the hall'}).click();
     await walk([0,3.82],[-3.10,3.82]);
     await action.getByText('Choose a floor').click();
+    await dialog.getByRole('button',{name:'East Tower · Floor 8',exact:true}).click();
+    assert.deepEqual(await storyPage.evaluate(()=>campusDebug.storyDorm().neighbors),[
+      {number:'812',occupied:false},{number:'814',occupied:true},
+    ]);
+    await action.getByText('Choose a floor').click();
     await dialog.getByRole('button',{name:'West Tower · Floor 8',exact:true}).click();
     await panel.getByText('West Tower · Floor 8',{exact:true}).waitFor();
     await walk([-6.12,2.78]);
@@ -773,10 +778,14 @@ try{
     await action.getByText('Knock on room 312').click();
     await walk([-6.12,1.0]);
     await storyPage.getByText('1 / 2 rooms visited',{exact:true}).waitFor();
+    await panel.getByText(/Jordan · The music room/).waitFor();
+    await storyPage.screenshot({path:'labs/story-dorm-occupied.png'});
     await walk([-6.12,2.79],[6.13,2.79]);
-    await action.getByText('Knock on room 314').click();
+    await action.getByText('Open vacant room 314').click();
     await walk([6.13,1.0]);
     await storyPage.getByText('2 / 2 rooms visited',{exact:true}).waitFor();
+    await panel.getByText(/Vacant room 314 · A bed and a bare desk/).waitFor();
+    await storyPage.screenshot({path:'labs/story-dorm-vacant.png'});
     await storyPage.locator('#story-button').click();
     await journal.getByRole('heading',{name:'Move-in preview complete'}).waitFor();
     assert.equal(await journal.locator('#story-chapter-track li').count(),8);
