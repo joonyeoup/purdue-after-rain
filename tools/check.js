@@ -8,7 +8,8 @@ import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { crouchFlag, punchFlag, waveFlag } from '../src/emotes.js';
-import { completeObjective, curriculum, dorms, genders, newStory, objective, readStory, report, storyKey } from '../src/story.js';
+import { chapterCount, completeObjective, curriculum, newStory, objective, readStory, report, storyKey } from '../src/story.js';
+import { chapterOneScene, completeChapterOneBeat, dormsFor, firstAssignmentNote } from '../src/story-chapter-one.js';
 import { majors, studentProfile } from '../src/majors.js';
 import { roomMessage, roomPlayer } from '../server/room.js';
 import { campusWeather } from '../src/climate.js';
@@ -46,7 +47,38 @@ for(const major of majors){
     assert.notEqual(lesson.lecture.question[0],lesson.exam[0]);
   }
 }
-const character=newStory({name:'  Test Sawyer  ',major:'cm',gender:genders[0],dorm:dorms[0]});
+assert.equal(chapterCount,8);
+for(const evening of ['study','roommate','game']){
+  const preview=newStory({name:'Test Sawyer',major:'cm',gender:'Woman',dorm:'Meredith South'});
+  const classes=curriculum(preview.major);
+  assert.equal(objective(preview,classes).id,'meet');
+  assert.equal(chapterOneScene(preview,'meet').speaker,'Maya');
+  assert.equal(completeChapterOneBeat(preview,'plan',evening),null);
+  completeChapterOneBeat(preview,'meet','unpack');
+  assert.equal(objective(preview,classes).label,'Attend lecture');
+  completeObjective(preview,true);
+  completeChapterOneBeat(preview,'plan',evening);
+  assert.ok(objective(preview,classes).place);
+  completeChapterOneBeat(preview,'evening','continue');
+  completeChapterOneBeat(preview,'morning','continue');
+  assert.ok(firstAssignmentNote(preview));
+  completeObjective(preview,true);
+  assert.match(completeObjective(preview,false),/Retake/);
+  assert.equal(objective(preview,classes).label,'Attend lecture');
+  for(let i=0;i<2;i++){
+    completeObjective(preview,true);
+    completeObjective(preview,true);
+    completeObjective(preview,true);
+  }
+  assert.equal(objective(preview,classes).id,'wrap');
+  completeChapterOneBeat(preview,'wrap','continue');
+  assert.equal(objective(preview,classes),null);
+  assert.deepEqual(report(preview),{semester:1,credits:6,gpa:4});
+  assert.deepEqual(readStory({getItem:()=>JSON.stringify(preview)}),preview);
+  assert.equal(readStory({getItem:()=>JSON.stringify({...preview,gender:'Man'})}),null);
+}
+const character=newStory({name:'  Test Sawyer  ',major:'cm',gender:'Man',dorm:dormsFor('Man')[0]});
+delete character.firstWeek;
 const plan=curriculum(character.major);
 assert.equal(character.name,'Test Sawyer');
 assert.equal(objective(character,plan).label,'Attend lecture');
@@ -663,16 +695,26 @@ try{
     let {page:storyPage,setup,journal}=await openStoryPage();
     await setup.getByLabel('Name').fill('Harper');
     const choices=setup.locator('#story-profile select[name=gender]');
+    const hall=setup.getByLabel('Residence hall');
     assert.deepEqual(await choices.locator('option:enabled').allTextContents(),['Man','Woman']);
+    assert.equal(await hall.isDisabled(),true);
+    await choices.selectOption('Woman');
+    assert.deepEqual(await hall.locator('option:enabled').allTextContents(),['Earhart Hall','Shreve Hall','Meredith Hall','Meredith South','Windsor Halls']);
+    await hall.selectOption('Windsor Halls');
     await choices.selectOption('Man');
+    assert.deepEqual(await hall.locator('option:enabled').allTextContents(),['Earhart Hall','Shreve Hall','Cary Quadrangle','McCutcheon Hall','Tarkington Hall']);
+    assert.equal(await hall.inputValue(),'');
     await setup.getByLabel('Major').selectOption('cm');
-    await setup.getByLabel('Residence hall').selectOption('Shreve Hall');
+    await hall.selectOption('Shreve Hall');
     await storyPage.screenshot({path:`labs/story-desktop-setup.png`});
     await setup.getByRole('button',{name:'Move in'}).click();
     await storyPage.waitForFunction(()=>document.getElementById('place').textContent==='Shreve Hall');
     assert.ok(await storyPage.locator('#chat-button').isHidden());
-    await storyPage.keyboard.press('KeyL');
+    const scene=storyPage.locator('#story-scene');
+    await scene.getByRole('heading',{name:'Eli',exact:true}).waitFor();
+    await scene.getByRole('button',{name:'Help unpack the boxes'}).click();
     await journal.getByRole('heading',{name:'Campus Writing'}).waitFor();
+    assert.equal(await journal.locator('#story-chapter-track li').count(),8);
     await journal.getByRole('button',{name:'Walking directions',exact:true}).click();
     await storyPage.locator('#nav-guide').waitFor();
     assert.equal(await storyPage.locator('#nav-place').textContent(),'Stewart Center');
@@ -688,8 +730,20 @@ try{
     await lecture.getByText('The counter served 42 customers between noon and 12:30 on Tuesday.',{exact:true}).click();
     await lecture.getByRole('button',{name:'Check answer'}).click();
     await journal.getByText(/Correct. Lecture credit earned/).waitFor();
+    await journal.getByRole('button',{name:'Choose how to spend your first evening'}).click();
+    await scene.getByRole('button',{name:'Join a study group at WALC'}).click();
     await journal.locator('#story-warp').click();
     await storyPage.locator('#story-button').click();
+    await journal.getByRole('button',{name:'Meet the study group'}).click();
+    await scene.getByRole('button',{name:'Head back'}).click();
+    await journal.locator('#story-warp').click();
+    await storyPage.locator('#story-button').click();
+    await journal.getByRole('button',{name:'Check in with your roommate'}).click();
+    await scene.getByText(/Rowan sent you the count/).waitFor();
+    await scene.getByRole('button',{name:'Get ready for class'}).click();
+    await journal.locator('#story-warp').click();
+    await storyPage.locator('#story-button').click();
+    await journal.getByText(/Study group note/).waitFor();
     await journal.getByText('Observations and attributable sources',{exact:true}).click();
     await journal.getByRole('button',{name:'Submit answer'}).click();
     await journal.locator('#story-warp').click();
@@ -697,7 +751,7 @@ try{
     await journal.getByText('Connect each claim to specific evidence',{exact:true}).click();
     await journal.getByRole('button',{name:'Submit answer'}).click();
     await journal.getByRole('heading',{name:'Construction Estimating'}).waitFor();
-    assert.equal(await journal.locator('#story-credits').textContent(),'3 / 24');
+    assert.equal(await journal.locator('#story-credits').textContent(),'3 / 6');
     await storyPage.screenshot({path:`labs/story-desktop-journal.png`});
     assert.equal(await journal.getByRole('button',{name:/rush|accept bid/i}).count(),0);
     if(!process.env.CHECK_DIST){
@@ -707,8 +761,34 @@ try{
       await storyPage.locator('#student-reply').waitFor();
       assert.equal(await storyPage.locator('#student-rush').count(),0);
     }
+    await storyPage.close();
+    ({page:storyPage,setup,journal}=await openStoryPage());
+    await setup.getByRole('button',{name:'Continue story',exact:true}).click();
+    await storyPage.locator('#story-button').click();
+    await journal.getByRole('heading',{name:'Construction Estimating'}).waitFor();
+    assert.equal(await storyPage.evaluate(key=>JSON.parse(localStorage.getItem(key)).firstWeek.plan,storyKey),'study');
+    await journal.getByRole('button',{name:'Attend lecture'}).click();
+    await storyPage.locator('#story-lecture input[value="0"]').check();
+    await storyPage.getByRole('button',{name:'Check answer'}).click();
+    await journal.locator('#story-warp').click();
+    await storyPage.locator('#story-button').click();
+    await journal.locator('#story-quiz input[value="0"]').check();
+    await journal.getByRole('button',{name:'Submit answer'}).click();
+    await journal.locator('#story-warp').click();
+    await storyPage.locator('#story-button').click();
+    await journal.locator('#story-quiz input[value="0"]').check();
+    await journal.getByRole('button',{name:'Submit answer'}).click();
+    await journal.locator('#story-warp').click();
+    await storyPage.locator('#story-button').click();
+    await journal.getByRole('button',{name:'Finish the semester'}).click();
+    await storyPage.locator('#story-scene').getByRole('button',{name:'Close out Chapter 1'}).click();
+    await journal.getByRole('heading',{name:'Chapter 1 complete'}).waitFor();
+    assert.equal(await journal.locator('#story-credits').textContent(),'6 / 6');
+    assert.equal(await journal.locator('#story-chapter-track li[aria-label$="locked"]').count(),7);
     await storyPage.evaluate(key=>{
       const saved=JSON.parse(localStorage.getItem(key));
+      delete saved.firstWeek;
+      saved.grades=['A'];
       saved.gender='Nonbinary';
       saved.rush={status:'joined',house:'Chi Omega',contacts:1};
       localStorage.setItem(key,JSON.stringify(saved));
@@ -853,8 +933,13 @@ try{
 
   // Run desktop solo first so GPU-synced benchmarks and WebGL loss/restore have zero contention,
   // then run the independent phone, Story Mode, and two-browser multiplayer suites in parallel.
-  await runViewportSuite(false);
-  await Promise.all([runViewportSuite(true),runStorySuite(),runMultiplayerSuite()]);
+  if(process.env.CHECK_STORY==='1'){
+    assert.ok(!process.env.CHECK_DIST,'Story Mode tests require the development build');
+    await runStorySuite();
+  }else{
+    await runViewportSuite(false);
+    await Promise.all([runViewportSuite(true),runStorySuite(),runMultiplayerSuite()]);
+  }
 } finally {
   await browser?.close();
   server.kill();

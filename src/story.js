@@ -1,8 +1,8 @@
 import { majors } from './majors.js';
 import { majorLecture, sharedLectures } from './story-lectures.js';
+import { chapterOneBeat, chapterOneCourses, dormsFor, newFirstWeek, supportedDorms, validFirstWeek } from './story-chapter-one.js';
 
 export const storyKey='purdue-story-v1';
-export const dorms=['Shreve Hall','Earhart Hall','Windsor Halls','Cary Quadrangle'];
 export const genders=['Man','Woman'];
 const legacyGenders=['Nonbinary','Another identity','Prefer not to say'];
 const savedChapters=new Set(['Phi Delta Theta','Delta Tau Delta','Pi Kappa Phi','Chi Omega','Zeta Tau Alpha']);
@@ -106,23 +106,29 @@ export function curriculum(major){
 }
 
 export const creditsToGraduate=24;
-export const semesters=4;
+export const chapterCount=8;
+export const legacySemesters=4;
 const creditsPerCourse=3;
+export const chapterOneCredits=chapterOneCourses*creditsPerCourse;
 const grades={A:4,C:2};
 
 export function newStory({name,gender,major,dorm}){
   return {name:name.trim().slice(0,32),gender,major,dorm,grades:[],step:0,assignmentPassed:false,
-    graduated:false};
+    graduated:false,firstWeek:newFirstWeek()};
 }
 
 export function readStory(storage){
   try{
     const save=JSON.parse(storage.getItem(storyKey));
     if(!save||typeof save.name!=='string'||!save.name.trim()||save.name.length>32||
-        !(genders.includes(save.gender)||legacyGenders.includes(save.gender))||!majors.some(major=>major.id===save.major)||!dorms.includes(save.dorm)||
-        !Array.isArray(save.grades)||save.grades.length>semesters*2||!save.grades.every(grade=>Object.hasOwn(grades,grade))||
+        !(genders.includes(save.gender)||legacyGenders.includes(save.gender))||!majors.some(major=>major.id===save.major)||!supportedDorms.includes(save.dorm)||
+        !Array.isArray(save.grades)||save.grades.length>legacySemesters*2||!save.grades.every(grade=>Object.hasOwn(grades,grade))||
         ![0,1,2].includes(save.step)||typeof save.assignmentPassed!=='boolean'||typeof save.graduated!=='boolean'||
-        (save.graduated&&save.grades.length!==semesters*2))return null;
+        (save.graduated&&save.grades.length!==legacySemesters*2))return null;
+    if(Object.hasOwn(save,'firstWeek')){
+      if(!validFirstWeek(save.firstWeek)||!dormsFor(save.gender).includes(save.dorm)||save.graduated||save.grades.length>chapterOneCourses||
+          (save.grades.length>0&&!save.firstWeek.followedUp)||(save.firstWeek.complete&&save.grades.length!==chapterOneCourses))return null;
+    }
     const affiliation=save.affiliation??(save.rush?.status==='joined'?save.rush.house:undefined);
     delete save.rush;
     if(savedChapters.has(affiliation))save.affiliation=affiliation;
@@ -133,14 +139,16 @@ export function readStory(storage){
 
 export function report(story){
   const count=story.grades.length;
-  return {semester:Math.min(semesters,Math.floor(count/2)+1),credits:count*creditsPerCourse,
+  return {semester:story.firstWeek?1:Math.min(legacySemesters,Math.floor(count/2)+1),credits:count*creditsPerCourse,
     gpa:count?story.grades.reduce((sum,grade)=>sum+grades[grade],0)/count:null};
 }
 
 export function objective(story,schedule){
-  if(story.graduated)return null;
+  if(story.graduated||story.firstWeek?.complete)return null;
+  const beat=chapterOneBeat(story);
+  if(beat)return beat;
   const index=story.grades.length;
-  if(index===semesters*2)return {label:'Attend commencement',place:ceremony};
+  if(index===legacySemesters*2)return {label:'Attend commencement',place:ceremony};
   const lesson=schedule[Math.floor(index/2)][index%2];
   return [
     {label:'Attend lecture',place:lesson.place},
@@ -150,7 +158,7 @@ export function objective(story,schedule){
 }
 
 export function completeObjective(story,correct){
-  if(story.grades.length===semesters*2){
+  if(!story.firstWeek&&story.grades.length===legacySemesters*2){
     story.graduated=true;
     return 'You graduated. The campus is still yours to explore.';
   }

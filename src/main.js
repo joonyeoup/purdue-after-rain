@@ -1714,6 +1714,16 @@ async function boot(){
       snapCamera=true;
       return;
     }
+    if(import.meta.env?.STORY!==false&&story?.roommateScene&&storyRoommate){
+      const {x,y,z}=storyRoommate.model.position;
+      const angle=storyRoommate.model.rotation.y;
+      const offset=touch?0:.85;
+      camera.position.set(x+Math.sin(angle)*3.8,y+1.85,z+Math.cos(angle)*3.8);
+      camera.lookAt(x+Math.cos(angle)*offset,y+(touch?1.08:1.28),z-Math.sin(angle)*offset);
+      rope.visible=false;
+      snapCamera=true;
+      return;
+    }
     if(playing){
       look.set(Math.sin(yaw),0,-Math.cos(yaw));
       if(bus){
@@ -1963,7 +1973,7 @@ async function boot(){
       if(bellTowerCurse&&pete.phase==='quiet')bellTowerCurse=false;
     }
   }
-  let drawLecture,makeLectureRoom;
+  let drawLecture,makeLectureRoom,storyRoommate;
   function render(dt){
     if(contextLost)return;
     if(import.meta.env?.STORY!==false&&story.lesson){
@@ -2050,18 +2060,40 @@ async function boot(){
   }
   let story=null;
   if(import.meta.env?.STORY!==false){
-    const [{campusStory},{lectureRoom}]=await Promise.all([import('./story-ui.js'),import('./lecture-room.js')]);
+    const [{campusStory},{lectureRoom},{person}]=await Promise.all([
+      import('./story-ui.js'),import('./lecture-room.js'),import('./people.js'),
+    ]);
     makeLectureRoom=lectureRoom;
     const storyPlaces=new Map(poi.map(place=>[place.name,place]));
+    storyPlaces.set('Meredith South',{
+      name:'Meredith South',x:-796.8,z:333.7,arrival:[-796.8,352,-.04],approach:[-796.8,352],
+    });
     const storyTargets=new Map();
+    function placeRoommate(profile){
+      for(const offset of [.32,-.32,.68,-.68,1.05,-1.05]){
+        const angle=yaw+offset;
+        const x=position.x+Math.sin(angle)*4.2, z=position.z-Math.cos(angle)*4.2;
+        const y=world.ground(x,z)+.3;
+        if(blocked(x,z,y)||world.trees?.some(([tx,tz])=>Math.hypot(tx-x,tz-z)<1.1))continue;
+        storyRoommate=person(profile.jacket,profile.skin,profile.style);
+        storyRoommate.model.name=profile.name+' · Story roommate';
+        storyRoommate.model.position.set(x,y,z);
+        storyRoommate.model.rotation.y=Math.atan2(position.x-x,position.z-z);
+        storyRoommate.pose(0,false);
+        scene.add(storyRoommate.model);
+        return;
+      }
+    }
     story=campusStory({
       open,
-      start(dorm,major){
+      setTime:hour=>setManualTime(hour,false),
+      start(dorm,major,roommate){
         onlineSetting.checked=false;onlineSetting.disabled=true;online.setEnabled(false);
         selectedMajor=majorById(major);settingsMajor.disabled=true;syncMajor();
         start();
         chatButton.hidden=true;
         travel(storyPlaces.get(dorm));
+        if(roommate)placeRoommate(roommate);
       },
       near(name){
         const place=storyPlaces.get(name);

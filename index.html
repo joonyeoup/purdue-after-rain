@@ -218,23 +218,31 @@
     <div class="story-actions"><button class="primary" type="submit">Continue story</button><button id="story-new" type="button">Start a new story</button></div>
   </form>
   <form id="story-profile">
-    <p>Pick your major and residence hall, then work toward graduation on campus.</p>
+    <p>Chapter 1 begins with move-in and your first week on campus.</p>
     <div class="story-fields">
       <label>Name <input name="name" maxlength="32" placeholder="Student name" autocomplete="off" required></label>
       <label>Gender <select name="gender" required></select></label>
+      <label>Residence hall <select name="dorm" required disabled></select></label>
       <label>Major <select name="major" required></select></label>
-      <label>Residence hall <select name="dorm" required></select></label>
     </div>
+    <p class="story-note">Housing choices reflect <a id="story-housing-source" target="_blank" rel="noopener noreferrer">Purdue’s residence hall listings</a>.</p>
     <p id="story-replace" hidden>Starting over will replace your saved story.</p>
     <div class="story-actions"><button class="primary" type="submit">Move in</button><button id="story-back" type="button" hidden>Back</button></div>
   </form>
   <p class="story-note">Single player. Progress is saved in this browser.</p>
 </dialog>
+<dialog id="story-scene" aria-labelledby="story-scene-title">
+  <div class="dialog-head"><h2 id="story-scene-title"></h2><button data-close>Close</button></div>
+  <p id="story-scene-when" class="story-note"></p>
+  <p id="story-scene-line"></p>
+  <div id="story-scene-choices" class="story-actions"></div>
+</dialog>
 <dialog id="story-journal" aria-labelledby="story-journal-heading">
   <div class="dialog-head"><h2 id="story-journal-heading">Student journal</h2><button data-close>Close</button></div>
   <div id="story-identity"></div>
+  <ol id="story-chapter-track" class="story-chapter-track" aria-label="Eight semester chapters" hidden></ol>
   <dl class="story-metrics"><div><dt>Semester</dt><dd id="story-term"></dd></div><div><dt>Credits</dt><dd id="story-credits"></dd></div><div><dt>GPA</dt><dd id="story-gpa"></dd></div></dl>
-  <progress id="story-progress" aria-label="Credits toward graduation"></progress>
+  <progress id="story-progress" aria-label="Academic credits"></progress>
   <p id="story-feedback" role="status"></p>
   <section class="story-section">
     <h3 id="story-objective"></h3>
