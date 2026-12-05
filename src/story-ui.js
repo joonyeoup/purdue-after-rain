@@ -1,15 +1,14 @@
 import { majors, majorById } from './majors.js';
-import { chapterCount, chapterOneCredits, completeObjective, creditsToGraduate, curriculum, genders, legacySemesters, newStory,
+import { chapterCount, completeObjective, creditsToGraduate, curriculum, genders, legacySemesters, newStory,
   objective, readStory, report, storyKey } from './story.js';
-import { chapterOneScene, completeChapterOneBeat, dormsFor, firstAssignmentNote,
-  housingSource, roommateFor } from './story-chapter-one.js';
+import { dormBoxIds, dormsFor, housingSource, neighborRoomIds, roommateFor } from './story-chapter-one.js';
 
-export function campusStory({open,start,near,route,travel,clearRoute,setTime}){
+export function campusStory({open,start,near,route,travel,clearRoute}){
   const get=id=>document.getElementById('story-'+id);
   const setup=get('setup'),journal=get('journal'),profile=get('profile'),quiz=get('quiz');
   const resume=get('resume'), resumeGender=resume.elements.gender;
   const lecture=get('lecture'), lectureForm=get('lecture-form');
-  const scene=get('scene'), sceneChoices=get('scene-choices'), chapters=get('chapter-track');
+  const scene=get('scene'), chapters=get('chapter-track');
   const fields=profile.elements, launch=get('start'), hint=get('hint');
   let save=readStory(localStorage), story=null, schedule=null, next=null, feedback='', saved=true;
 
@@ -30,7 +29,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,setTime}){
     get('back').hidden=!save;
     get('replace').hidden=!save;
     if(save){
-      const status=save.firstWeek?(save.firstWeek.complete?'Chapter 1 complete':'Chapter 1 · First semester'):
+      const status=save.firstWeek?'Chapter 1 · Move-in day':
         (save.graduated?'Graduated':'Semester '+report(save).semester);
       get('resume-summary').textContent=[save.name,majorById(save.major).name,status].join(' · ');
     }
@@ -41,12 +40,33 @@ export function campusStory({open,start,near,route,travel,clearRoute,setTime}){
     persist();
     setup.close();
     get('button').hidden=hint.hidden=false;
-    start(story.dorm,story.major,story.firstWeek?roommateFor(story.gender):null);
+    start(story.dorm,story.major,story.firstWeek?roommateFor(story.gender):null,story.firstWeek?moveIn:null);
     syncHint();
-    next=objective(story,schedule);
-    if(next?.id==='meet'&&near(story.dorm))enterScene();
   }
+  function changeMoveIn(change){
+    if(!story?.firstWeek)return;
+    change(story.firstWeek);
+    persist();
+    syncHint();
+  }
+  const moveIn={
+    progress:()=>story.firstWeek,
+    deliver(id){
+      if(!dormBoxIds.includes(id)||story.firstWeek.boxes.includes(id))return;
+      changeMoveIn(record=>record.boxes.push(id));
+    },
+    choose(choice){
+      if(!['explore','stay'].includes(choice)||story.firstWeek.boxes.length!==dormBoxIds.length)return;
+      if(story.firstWeek.visited.length&&choice==='stay')return;
+      changeMoveIn(record=>{record.hallChoice=choice;});
+    },
+    visit(id){
+      if(story.firstWeek.hallChoice!=='explore'||!neighborRoomIds.includes(id)||story.firstWeek.visited.includes(id))return;
+      changeMoveIn(record=>record.visited.push(id));
+    },
+  };
   for(const select of [fields.gender,resumeGender]){
+
     const prompt=new Option('Select gender','');
     prompt.disabled=prompt.hidden=true;
     select.add(prompt);
@@ -100,14 +120,13 @@ export function campusStory({open,start,near,route,travel,clearRoute,setTime}){
     if(!story)return;
     const task=objective(story,schedule);
     const status=story.firstWeek?'Chapter 1':'Semester '+report(story).semester;
-    const ending=story.firstWeek?'Chapter 1 complete':'Graduated';
-    const label=task?status+' · '+task.label:ending+' · Open journal';
+    const label=task?status+' · '+task.label:'Graduated · Open journal';
     if(hint.textContent!==label)hint.textContent=label;
   }
   function renderClasses(){
     const list=get('classes');
     list.replaceChildren();
-    for(const [i,term] of (story.firstWeek?schedule.slice(0,1):schedule).entries()){
+    for(const [i,term] of schedule.entries()){
       for(const [j,lesson] of term.entries()){
         const index=i*2+j;
         const row=document.createElement('li');
@@ -121,12 +140,11 @@ export function campusStory({open,start,near,route,travel,clearRoute,setTime}){
   function renderChapters(){
     chapters.hidden=!story.firstWeek;
     if(chapters.hidden)return;
-    const complete=story.firstWeek.complete;
     const entries=Array.from({length:chapterCount},(_,i)=>{
       const item=document.createElement('li');
       item.textContent=String(i+1);
-      item.setAttribute('aria-label',`Chapter ${i+1}, semester ${i+1}, ${i===0?(complete?'complete':'in progress'):'locked'}`);
-      if(i===0)item.dataset.status=complete?'complete':'current';
+      item.setAttribute('aria-label',`Chapter ${i+1}, semester ${i+1}, ${i===0?'in progress':'locked'}`);
+      if(i===0)item.dataset.status='current';
       return item;
     });
     chapters.replaceChildren(...entries);
@@ -150,19 +168,32 @@ export function campusStory({open,start,near,route,travel,clearRoute,setTime}){
     const {semester,credits,gpa}=report(story);
     next=objective(story,schedule);
     get('identity').textContent=[story.name,story.gender,majorById(story.major).name,story.dorm].join(' · ');
-    const creditGoal=story.firstWeek?chapterOneCredits:creditsToGraduate;
+    const creditGoal=creditsToGraduate;
+    journal.classList.toggle('move-in-preview',!!story.firstWeek);
     get('term').textContent=semester+' / '+(story.firstWeek?chapterCount:legacySemesters);
     get('credits').textContent=credits+' / '+creditGoal;
     get('progress').max=creditGoal;get('progress').value=credits;
     get('gpa').textContent=gpa===null?'—':gpa.toFixed(2);
     get('feedback').textContent=[feedback,saved?'':'This browser could not save progress. Keep this tab open to continue.'].filter(Boolean).join(' ');
-    get('objective').textContent=next?(next.lesson?.title||(next.kind==='scene'?next.label:'Commencement')):
-      (story.firstWeek?'Chapter 1 complete':'Graduated');
-    get('destination').textContent=next?(next.kind==='scene'?(next.place??'First evening'):next.label+' · '+next.place):
-      (story.firstWeek?'Semester 2 unlocks in Chapter 2. You can keep exploring campus.':'You earned your degree. Keep exploring campus.');
+    if(story.firstWeek){
+      const {boxes,visited,hallChoice}=story.firstWeek;
+      get('objective').textContent=next.label;
+      get('destination').textContent=story.dorm;
+      get('notes').hidden=false;
+      get('notes').textContent=boxes.length<dormBoxIds.length?
+        `${boxes.length} of ${dormBoxIds.length} boxes stored. Carry them to the marked mat by the window.`:
+        hallChoice==='explore'?`${visited.length} of ${neighborRoomIds.length} rooms visited. The lobby door leads outside.`:
+          'Your boxes are stored. Approach your door when you’re ready to explore.';
+      get('travel').hidden=quiz.hidden=get('action').hidden=true;
+      renderChapters();
+      syncHint();
+      return;
+    }
+    get('objective').textContent=next?(next.lesson?.title||'Commencement'):'Graduated';
+    get('destination').textContent=next?next.label+' · '+next.place:'You earned your degree. Keep exploring campus.';
     const ready=next&&(!next.place||near(next.place));
     const isLecture=next?.lesson&&story.step===0;
-    const notes=next?.lesson&&story.step>0?[next.lesson.topic,firstAssignmentNote(story)].filter(Boolean).join(' '):'';
+    const notes=next?.lesson&&story.step>0?next.lesson.topic:'';
     get('notes').hidden=!notes;get('notes').textContent=notes;
     get('travel').hidden=!next||!!ready;
     get('warp').hidden=!!isLecture;
@@ -208,34 +239,6 @@ export function campusStory({open,start,near,route,travel,clearRoute,setTime}){
     journal.close();
     open(lecture);
   }
-  function enterScene(){
-    if(next?.kind!=='scene'||(next.place&&!near(next.place)))return;
-    const beat=next;
-    const script=chapterOneScene(story,beat.id);
-    setTime(script.hour);
-    get('scene-title').textContent=script.speaker;
-    get('scene-when').textContent=[script.when,beat.place].filter(Boolean).join(' · ');
-    get('scene-line').textContent=script.text;
-    sceneChoices.replaceChildren(...script.choices.map(([value,label],index)=>{
-      const button=document.createElement('button');
-      button.type='button';
-      button.textContent=label;
-      if(index===0)button.className='primary';
-      button.onclick=()=>{
-        if(!scene.open)return;
-        const result=completeChapterOneBeat(story,beat.id,value);
-        if(!result)return;
-        feedback=result;
-        clearRoute();
-        persist();
-        scene.close();
-        show();
-      };
-      return button;
-    }));
-    journal.close();
-    open(scene);
-  }
   lectureForm.onsubmit=event=>{
     event.preventDefault();
     if(!lecture.open||story.step!==0)return;
@@ -255,8 +258,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,setTime}){
     show();
   };
   get('action').onclick=()=>{
-    if(next?.kind==='scene')enterScene();
-    else if(next?.lesson&&story.step===0)enterLecture();
+    if(next?.lesson&&story.step===0)enterLecture();
     else finish();
   };
   get('button').onclick=hint.onclick=()=>show();
@@ -272,9 +274,6 @@ export function campusStory({open,start,near,route,travel,clearRoute,setTime}){
     get active(){return !!story;},
     get modal(){return setup.open||journal.open||lecture.open||scene.open;},
     get lesson(){return lecture.open?next.lesson:null;},
-    get roommateScene(){
-      return scene.open&&get('scene-title').textContent===roommateFor(story.gender)?.name;
-    },
     close(){if(journal.open)journal.close();if(lecture.open)lecture.close();if(scene.open)scene.close();},
     show,
   };

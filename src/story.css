@@ -71,3 +71,38 @@ body:has(#story-scene[open]) :is(header,footer,#hud){visibility:hidden}
   #story-scene{inset:auto 0 max(12px,env(safe-area-inset-bottom));margin:auto}
   #story-scene-choices button{width:100%;min-height:44px}
 }
+
+.move-in-preview :is(.story-metrics,#story-progress,details.story-section){display:none}
+body.story-dorm .toolbar button:not(#story-button),
+body.story-dorm #hud > :not(#story-dorm-panel,#touch),
+body.story-dorm #touch .touch-actions{display:none}
+body.story-dorm #touch{justify-content:flex-start}
+#story-dorm-panel{position:absolute;inset:0;pointer-events:none}
+.story-dorm-taskcard{
+  position:absolute;top:clamp(72px,10vh,110px);left:clamp(12px,3vw,40px);
+  padding:12px 15px;width:min(285px,calc(100vw - 24px));
+  border:1px solid var(--edge);border-radius:10px;background:#161d25ee;color:#f0e8dd;
+  box-shadow:var(--shadow);
+}
+.story-dorm-taskcard small{display:block;color:var(--gold);font-size:.76rem;font-weight:720}
+.story-dorm-taskcard h2{font-size:1.1rem;margin:.22rem 0 .36rem}
+#story-dorm-progress{font-size:.83rem;color:#f6d8a0;font-weight:650}
+#story-dorm-message{font-size:.78rem;line-height:1.35;margin:.36rem 0 0}
+#story-dorm-interact,#story-dorm-entrance{
+  position:absolute;bottom:109px;left:50%;transform:translateX(-50%);
+  border-color:#cfa86c;color:#fae3b2;padding:.55rem 1rem;white-space:nowrap;pointer-events:auto;
+}
+.story-dorm-controls{
+  position:absolute;bottom:58px;left:50%;transform:translateX(-50%);white-space:nowrap;
+  color:#f1e8d9;font-size:.78rem;background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:6px 10px;
+}
+@media(pointer:coarse){
+  .story-dorm-taskcard{top:65px}
+  .story-dorm-controls{display:none}
+  #story-dorm-interact,#story-dorm-entrance{bottom:155px;min-height:44px}
+  #story-dorm-interact kbd,#story-dorm-entrance kbd{display:none}
+}
+@media(max-height:520px){
+  .story-dorm-taskcard{top:52px;padding:7px 10px}
+  .story-dorm-taskcard h2{font-size:.93rem;margin:.12rem 0 .18rem}
+}

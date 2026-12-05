@@ -1302,6 +1302,17 @@ async function boot(){
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas)clear();});
   addEventListener('keydown',event=>{
     if(story?.modal||dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||phiEntry.open||shopDialog.open||characterDialog.open||passportDialog.open||dieDialog.open||photoMode.active||isCaught()||ampmArrest!==null)return;
+    if(import.meta.env?.STORY!==false&&storyDorm?.active){
+      if(event.code==='KeyE'&&!event.repeat){event.preventDefault();storyDorm.interact();}
+      if(event.code==='KeyL'&&!event.repeat){event.preventDefault();story.show();}
+      if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code)){
+        event.preventDefault();pressed.add(event.code);
+      }
+      return;
+    }
+    if(import.meta.env?.STORY!==false&&event.code==='KeyE'&&!event.repeat&&nearStoryDorm?.()){
+      event.preventDefault();enterStoryDorm(true);return;
+    }
     if(event.code==='KeyM'){event.preventDefault();open(dialogMap);return;}
     if(!playing)return;
     if(event.code==='KeyO'&&!event.repeat){event.preventDefault();photoMode.toggle(yaw);return;}
@@ -1329,6 +1340,7 @@ async function boot(){
   addEventListener('keyup',event=>pressed.delete(event.code));
   function turn(dx,dy){yaw+=dx*.003;pitch=T.MathUtils.clamp(pitch-dy*.0028,-.72,.72);}
   canvas.addEventListener('pointerdown',e=>{
+    if(import.meta.env?.STORY!==false&&storyDorm?.active)return;
     if(!playing||isCaught()||ampmArrest!==null||e.button!==0||document.pointerLockElement===canvas)return;
     canvas.setPointerCapture(e.pointerId);
     pointer={id:e.pointerId,x:e.clientX,y:e.clientY,distance:0};
@@ -1714,16 +1726,6 @@ async function boot(){
       snapCamera=true;
       return;
     }
-    if(import.meta.env?.STORY!==false&&story?.roommateScene&&storyRoommate){
-      const {x,y,z}=storyRoommate.model.position;
-      const angle=storyRoommate.model.rotation.y;
-      const offset=touch?0:.85;
-      camera.position.set(x+Math.sin(angle)*3.8,y+1.85,z+Math.cos(angle)*3.8);
-      camera.lookAt(x+Math.cos(angle)*offset,y+(touch?1.08:1.28),z-Math.sin(angle)*offset);
-      rope.visible=false;
-      snapCamera=true;
-      return;
-    }
     if(playing){
       look.set(Math.sin(yaw),0,-Math.cos(yaw));
       if(bus){
@@ -1814,6 +1816,7 @@ async function boot(){
     }
   }
   function hud(){
+    if(import.meta.env?.STORY!==false&&storyDorm)storyDorm.entrance.hidden=!nearStoryDorm();
     const nearest=poi.reduce((best,p)=>{
       const d=Math.hypot(p.x-position.x,p.z-position.z);
       return d<best.d?{p,d}:best;
@@ -1973,9 +1976,21 @@ async function boot(){
       if(bellTowerCurse&&pete.phase==='quiet')bellTowerCurse=false;
     }
   }
-  let drawLecture,makeLectureRoom,storyRoommate;
+  let drawLecture,makeLectureRoom,storyDorm,nearStoryDorm;
+  function enterStoryDorm(fromOutside=false){
+    document.exitPointerLock?.();
+    clear();resetEmotes();
+    velocity.set(0,0,0);
+    storyDorm.enter(fromOutside);
+  }
   function render(dt){
     if(contextLost)return;
+    if(import.meta.env?.STORY!==false&&storyDorm?.active){
+      const forward=Number(pressed.has('KeyW')||pressed.has('ArrowUp'))-Number(pressed.has('KeyS')||pressed.has('ArrowDown'))-stick.z;
+      const strafe=Number(pressed.has('KeyD')||pressed.has('ArrowRight'))-Number(pressed.has('KeyA')||pressed.has('ArrowLeft'))+stick.x;
+      storyDorm.draw(renderer,dt,strafe,forward,story.modal);
+      return;
+    }
     if(import.meta.env?.STORY!==false&&story.lesson){
       drawLecture??=makeLectureRoom();
       drawLecture(renderer,story.lesson);
@@ -2037,7 +2052,7 @@ async function boot(){
     if(minStep&&interval<minStep){requestAnimationFrame(loop);return;}
     last=now;
     if(!contextLost){
-      if(!idle){
+      if(!idle&&!storyDorm?.active){
         frameAvg+=(Math.min(100,interval)-frameAvg)*.08;
         if(quality.value==='Auto'&&runtime>nextQuality){
           nextQuality=runtime+2.5;
@@ -2060,8 +2075,8 @@ async function boot(){
   }
   let story=null;
   if(import.meta.env?.STORY!==false){
-    const [{campusStory},{lectureRoom},{person}]=await Promise.all([
-      import('./story-ui.js'),import('./lecture-room.js'),import('./people.js'),
+    const [{campusStory},{lectureRoom},{createStoryDorm}]=await Promise.all([
+      import('./story-ui.js'),import('./lecture-room.js'),import('./story-dorm.js'),
     ]);
     makeLectureRoom=lectureRoom;
     const storyPlaces=new Map(poi.map(place=>[place.name,place]));
@@ -2069,31 +2084,27 @@ async function boot(){
       name:'Meredith South',x:-796.8,z:333.7,arrival:[-796.8,352,-.04],approach:[-796.8,352],
     });
     const storyTargets=new Map();
-    function placeRoommate(profile){
-      for(const offset of [.32,-.32,.68,-.68,1.05,-1.05]){
-        const angle=yaw+offset;
-        const x=position.x+Math.sin(angle)*4.2, z=position.z-Math.cos(angle)*4.2;
-        const y=world.ground(x,z)+.3;
-        if(blocked(x,z,y)||world.trees?.some(([tx,tz])=>Math.hypot(tx-x,tz-z)<1.1))continue;
-        storyRoommate=person(profile.jacket,profile.skin,profile.style);
-        storyRoommate.model.name=profile.name+' · Story roommate';
-        storyRoommate.model.position.set(x,y,z);
-        storyRoommate.model.rotation.y=Math.atan2(position.x-x,position.z-z);
-        storyRoommate.pose(0,false);
-        scene.add(storyRoommate.model);
-        return;
-      }
-    }
     story=campusStory({
       open,
-      setTime:hour=>setManualTime(hour,false),
-      start(dorm,major,roommate){
+      start(dorm,major,roommate,moveIn){
         onlineSetting.checked=false;onlineSetting.disabled=true;online.setEnabled(false);
         selectedMajor=majorById(major);settingsMajor.disabled=true;syncMajor();
         start();
         chatButton.hidden=true;
-        travel(storyPlaces.get(dorm));
-        if(roommate)placeRoommate(roommate);
+        const place=storyPlaces.get(dorm);
+        travel(place);
+        if(moveIn){
+          const doorway=[position.x,position.z];
+          nearStoryDorm=()=>!storyDorm.active&&playing&&!indoors&&!bus&&!riding&&!anchor&&!policeChase&&!isCaught()&&
+            ampmArrest===null&&grounded&&distanceTo(doorway)<4.4;
+          storyDorm=createStoryDorm({dorm,avatar,roommate,moveIn,open,clear,leave(){
+            storyDorm.exit();
+            scene.add(avatar.model);
+            travel(place);
+          }});
+          storyDorm.entrance.addEventListener('click',()=>{if(nearStoryDorm())enterStoryDorm(true);});
+          enterStoryDorm();
+        }
       },
       near(name){
         const place=storyPlaces.get(name);
@@ -2163,6 +2174,7 @@ async function boot(){
   });
   if(!import.meta.env?.PROD){
     window.campusDebug={
+      storyDorm:()=>storyDorm?.active?storyDorm.snapshot():null,
       async visual(name,hour,mode='Medium',weatherKind='clear'){
         const [x,z,h,tx,tz,th]=reviewViews[name];
         position.set(x,world.ground(x,z)+.30,z);
@@ -2278,9 +2290,10 @@ async function boot(){
       aim:(angle,tilt=0)=>{yaw=angle;pitch=tilt;},
       bench(n=30){
         const gl=renderer.getContext(),pixels=new Uint8Array(4);
-        renderer.render(scene,camera);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        const draw=storyDorm?.active?()=>storyDorm.draw(renderer,0,0,0,true):()=>renderer.render(scene,camera);
+        draw();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
         const start=performance.now();
-        for(let i=0;i<n;i++)renderer.render(scene,camera);
+        for(let i=0;i<n;i++)draw();
         gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
         return {ms:(performance.now()-start)/n,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,error:gl.getError()};
       },

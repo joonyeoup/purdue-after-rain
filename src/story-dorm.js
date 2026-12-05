@@ -1,0 +1,356 @@
+import * as T from 'three';
+import { landmarkBuilder } from './landmark-builder.js';
+import { person } from './people.js';
+import { dormBoxIds, neighborRoomIds } from './story-chapter-one.js';
+
+const ownRoom={left:-4.2,right:4.2,front:-5.5,back:1.8};
+const hall={left:-8.1,right:8.1,front:1.8,back:4.75};
+const neighbors=[
+  {id:neighborRoomIds[0],x:-6.15,accent:'#4b8485',title:'The music room',
+    details:'A guitar case leans against the desk. Someone has taped a flyer for an open mic to the wall.'},
+  {id:neighborRoomIds[1],x:6.15,accent:'#885d84',title:'The game room',
+    details:'There’s a controller on the rug and a whiteboard already covered with Mario Kart scores.'},
+];
+const boxSpecs=[
+  {id:dormBoxIds[0],title:'Books',x:-1.23,z:-.54,color:'#c8a66f',tape:'#867158'},
+  {id:dormBoxIds[1],title:'Bedding',x:.32,z:-1.59,color:'#b68e61',tape:'#8399a6'},
+  {id:dormBoxIds[2],title:'Supplies',x:1.12,z:.03,color:'#c89967',tape:'#a76a54'},
+];
+const bay={x:0,z:-4.45};
+const roomDoor={x:0,z:1.76};
+const lobbyDoor={x:0,z:4.36};
+const accents=['#ad8259','#62838c','#9b6b65','#7d8769','#837385'];
+const within=(x,z,r,pad=.20)=>x>r.left+pad&&x<r.right-pad&&z>r.front+pad&&z<r.back-pad;
+const distance=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
+
+export function createStoryDorm({dorm,avatar,roommate,moveIn,open,leave,clear}){
+  const interior=new T.Scene();
+  interior.background=new T.Color('#131a22');
+  const camera=new T.OrthographicCamera(-7,7,5,-5,.1,65);
+  const light=new T.DirectionalLight('#fff0cc',2.15);
+  light.position.set(-4,10,6);
+  interior.add(light,new T.HemisphereLight('#f3f6ff','#83716a',2.0));
+  const material=new T.MeshLambertMaterial({vertexColors:true});
+  const structure=landmarkBuilder(interior,{x:0,y:0,z:0},material);
+  const corridor=landmarkBuilder(interior,{x:0,y:0,z:0},material);
+  const solids=[];
+  const accent=accents[[...dorm].reduce((sum,c)=>sum+c.charCodeAt(0),0)%accents.length];
+  const player={x:0,z:.91,yaw:Math.PI};
+  const target=new T.Vector3(0,0,-1.95);
+  const opened=new Set();
+  let active=false,held=null,walk=0,notice='',noticeLeft=0,action=null,nearRoom=null;
+
+  const panel=document.getElementById('story-dorm-panel');
+  const entrance=document.getElementById('story-dorm-entrance');
+  const name=document.getElementById('story-dorm-name');
+  const task=document.getElementById('story-dorm-task');
+  const progress=document.getElementById('story-dorm-progress');
+  const message=document.getElementById('story-dorm-message');
+  const button=document.getElementById('story-dorm-interact');
+  const buttonText=document.getElementById('story-dorm-interact-text');
+  const dialog=document.getElementById('story-scene');
+  const dialogTitle=document.getElementById('story-scene-title');
+  const dialogWhen=document.getElementById('story-scene-when');
+  const dialogLine=document.getElementById('story-scene-line');
+  const choices=document.getElementById('story-scene-choices');
+  const write=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
+
+  function floor(builder,x,z,w,d,color){
+    builder.box(w,.20,d,x,-.10,z,color);
+  }
+  function solid(builder,w,h,d,x,y,z,color){
+    solids.push({left:x-w/2,right:x+w/2,front:z-d/2,back:z+d/2});
+    builder.box(w,h,d,x,y,z,color);
+  }
+  function bed(builder,x,z,color){
+    solid(builder,1.52,.37,2.53,x,.20,z,'#745949');
+    builder.box(1.49,.21,2.48,x,.48,z,'#e7e2cb');
+    builder.box(1.49,.11,1.70,x,.64,z+.32,color);
+    builder.box(1.36,.11,.42,x,.65,z-.91,'#f6efe7');
+    builder.box(1.52,.86,.12,x,.42,z-1.29,'#664d42');
+    builder.box(1.52,.13,.14,x,.77,z-1.29,'#8e6d55');
+  }
+  function desk(builder,x,z,wood){
+    solid(builder,1.48,.76,.68,x,.39,z,wood);
+    builder.box(1.55,.085,.72,x,.81,z,'#b6855f');
+    builder.box(.48,.32,.06,x-.29,1.04,z-.19,'#37414b');
+    builder.box(.41,.25,.015,x-.29,1.04,z-.153,'#648f9b');
+    builder.box(.22,.08,.24,x+.49,.90,z+.01,'#d5a463');
+    builder.box(.10,.32,.10,x+.50,1.06,z-.16,'#4e4f52');
+    builder.box(.30,.16,.26,x+.50,1.25,z-.10,'#f1c47e');
+  }
+  function edgeWalls(builder,x,z,w,d){
+    for(const side of [-1,1])builder.box(.13,1.20,d,x+side*w/2,.57,z,'#9c8878');
+    builder.box(w,1.58,.16,x,.77,z-d/2,'#cebda7');
+    builder.box(w,.075,.19,x,1.56,z-d/2,'#8c7b70');
+  }
+  function gate(builder,x,z){
+    for(const side of [-1,1]){
+      builder.box(.12,.80,.19,x+side*.70,.38,z,'#8f6d53');
+      builder.box(.18,.045,.26,x+side*.70,.79,z,'#e8bf7d');
+    }
+    builder.box(1.26,.025,.50,x,.014,z,'#a78152');
+  }
+  function sign(text,x,y,z,width,height,colors=['#243440','#ffe4aa']){
+    const canvas=document.createElement('canvas');
+    canvas.width=384;canvas.height=96;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle=colors[0];ctx.fillRect(0,0,384,96);
+    ctx.strokeStyle=colors[1];ctx.lineWidth=3;ctx.strokeRect(5,5,374,86);
+    ctx.fillStyle=colors[1];ctx.font='700 41px system-ui, sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,192,49,350);
+    const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
+    const mesh=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map:texture,side:T.DoubleSide}));
+    mesh.position.set(x,y,z);
+    return mesh;
+  }
+
+  floor(structure,0,-1.85,8.4,7.3,'#ad896d');
+  for(let i=0;i<14;i++)structure.box(8.4,.008,.016,0,.006,-5.28+i*.50,'#98755f');
+  edgeWalls(structure,0,-1.85,8.4,7.3);
+  for(const side of [-1,1]){
+    structure.box(3.54,.42,.13,side*2.43,.19,1.8,'#aa9180');
+    structure.box(3.48,.038,.15,side*2.43,.41,1.8,'#806c61');
+  }
+  gate(structure,0,1.8);
+  structure.box(2.95,1.12,.045,0,1.49,-5.39,'#6b8ea4');
+  structure.box(3.08,.11,.14,0,1.03,-5.37,'#eee1c9');
+  for(const x of [-1.48,0,1.48])structure.box(.08,1.13,.10,x,1.50,-5.37,'#eee1c9');
+  for(const x of [-1.55,1.55])structure.box(.37,1.24,.10,x,1.52,-5.31,accent);
+  structure.box(1.01,.70,.038,-2.58,1.55,-5.38,'#c6a766');
+  structure.box(.36,.47,.045,-2.76,1.55,-5.35,'#eee6d7');
+  structure.box(.45,.25,.05,-2.39,1.47,-5.35,'#7d9691');
+  bed(structure,-3,-3.58,accent);
+  bed(structure,3,-3.58,'#6e8292');
+  desk(structure,-3.03,.45,'#956e52');
+  desk(structure,3.03,.45,'#956e52');
+  solid(structure,.78,.98,.65,3.53,.49,-1.66,'#8b7159');
+  structure.box(1.52,.027,1.16,-1.94,.026,.63,'#677c78');
+  structure.box(.43,.09,.34,-1.89,.10,.47,'#877083',0,.28);
+  structure.box(.30,.08,.17,-1.57,.09,.80,'#b5aba0',0,-.24);
+  structure.box(.24,.10,.49,2.45,.095,-1.12,'#655748',0,.33);
+  structure.box(.36,.08,.27,1.93,.087,-1.31,'#9d837c',0,-.44);
+  structure.box(.76,.25,.52,-3.28,.15,-1.65,'#535966',0,-.08);
+  structure.box(2.84,.034,1.17,bay.x,.022,bay.z,'#7c8a66');
+  structure.box(2.65,.038,.025,bay.x,.044,bay.z+.46,'#e1bf78');
+  for(const x of [-.92,0,.92])structure.box(.55,.038,.025,x,.047,bay.z-.47,'#dfc182');
+  const roomModel=structure.finish(dorm+' double room');
+  const baySign=sign('BOX STORAGE',0,.77,-5.27,1.58,.39);
+  roomModel.add(baySign);
+
+  floor(corridor,0,3.26,16.2,2.92,'#65717a');
+  corridor.box(15.94,.023,1.30,0,.021,3.29,'#90866d');
+  corridor.box(16.18,.18,.13,0,.073,4.74,'#776c62');
+  for(const x of [-8.1,8.1])corridor.box(.13,.88,2.94,x,.42,3.25,'#9e9183');
+  gate(corridor,0,4.65);
+  corridor.box(1.28,.73,.14,0,.38,4.72,'#526c6d');
+  for(const {x,accent:color,id} of neighbors){
+    floor(corridor,x,-.80,3.9,5.20,'#9d7e6c');
+    edgeWalls(corridor,x,-.80,3.90,5.20);
+    for(const side of [-1,1])corridor.box(1.25,.46,.15,x+side*1.33,.22,1.8,'#ae9480');
+    gate(corridor,x,1.8);
+    bed(corridor,x+(x<0?-.9:.9),-1.90,color);
+    desk(corridor,x+(x<0?.97:-.97),-.88,'#8b684f');
+    corridor.box(1.52,.028,.97,x,.028,.64,color);
+    if(id==='312'){
+      corridor.box(.30,.75,.17,x+.92,.48,-2.41,'#633f37',0,.25);
+      corridor.box(.11,.41,.12,x+.92,.91,-2.40,'#54443d',0,.25);
+      corridor.box(.75,.54,.045,x+.77,1.18,-3.28,'#d6a06e');
+    }else{
+      corridor.box(1.10,.56,.044,x-.72,1.20,-3.28,'#d5dbd8');
+      for(const offset of [.02,.19,.36])corridor.box(.59,.025,.048,x-.74,1.03+offset,-3.25,color);
+      corridor.box(.39,.07,.22,x+.23,.084,.61,'#4c444b',0,.43);
+    }
+  }
+  const hallModel=corridor.finish(dorm+' hall and neighbors');
+  for(const {x,id} of neighbors)hallModel.add(sign(id,x,.70,1.83,.56,.16));
+  hallModel.add(sign('LOBBY / OUTSIDE',0,.61,4.60,1.51,.33));
+
+  const cartonModels=boxSpecs.map(spec=>{
+    const b=landmarkBuilder(interior,{x:spec.x,y:0,z:spec.z},material);
+    b.box(.62,.52,.52,0,.27,0,spec.color);
+    b.box(.10,.011,.53,0,.535,0,spec.tape);
+    b.box(.10,.40,.012,0,.34,.262,spec.tape);
+    b.box(.21,.104,.018,.16,.29,.263,'#f4e5c2');
+    b.box(.40,.016,.018,0,.075,.262,'#866342');
+    return {...spec,model:b.finish(spec.title+' carton')};
+  });
+  const roommateActor=person(roommate.jacket,roommate.skin,roommate.style);
+  roommateActor.model.position.set(1.99,.02,-4.55);
+  roommateActor.model.rotation.y=-.52;
+  roommateActor.pose(0,false);
+  interior.add(roommateActor.model);
+
+  function clearBoxes(){return moveIn.progress().boxes.length===dormBoxIds.length;}
+  function canTour(){return moveIn.progress().hallChoice==='explore';}
+  function say(text){notice=text;noticeLeft=4.5;}
+  function syncCartons(){
+    const {boxes}=moveIn.progress();
+    for(const [i,carton] of cartonModels.entries()){
+      carton.model.rotation.y=0;
+      if(boxes.includes(carton.id))carton.model.position.set(bay.x+(i-1)*.87,.018,bay.z);
+      else carton.model.position.set(carton.x,0,carton.z);
+    }
+  }
+  function enter(fromOutside=false){
+    active=true;held=null;action=null;nearRoom=null;
+    for(const id of moveIn.progress().visited)opened.add(id);
+    syncCartons();
+    const atLobby=fromOutside&&canTour();
+    player.x=0;player.z=atLobby?3.81:.91;player.yaw=Math.PI;
+    target.set(0,0,atLobby?2.34:-1.96);
+    avatar.model.rotation.set(0,Math.PI,0);
+    avatar.model.position.set(player.x,.035,player.z);avatar.model.visible=true;
+    interior.add(avatar.model);
+    document.body.classList.add('story-dorm');
+    panel.hidden=false;
+    entrance.hidden=true;
+    name.textContent=dorm;
+    say(clearBoxes()?'Your boxes are stored.':roommate.name+': Let’s put these boxes on the mat by the window.');
+    updateHud();
+  }
+  function exit(){
+    active=false;
+    panel.hidden=true;
+    document.body.classList.remove('story-dorm');
+  }
+  function hasPassage(x,z,center){return Math.abs(x-center)<.56&&Math.abs(z-roomDoor.z)<.36;}
+  function blocked(x,z){
+    const inMain=within(x,z,ownRoom)||(canTour()&&hasPassage(x,z,0));
+    const inNeighbor=neighbors.some(room=>opened.has(room.id)&&(hasPassage(x,z,room.x)||
+      within(x,z,{left:room.x-1.95,right:room.x+1.95,front:-3.4,back:1.8})));
+    if(!inMain&&!inNeighbor&&!(canTour()&&within(x,z,hall)))return true;
+    if(solids.some(r=>x>=r.left-.17&&x<=r.right+.17&&z>=r.front-.17&&z<=r.back+.17))return true;
+    return cartonModels.some(carton=>carton!==held&&Math.abs(carton.model.position.x-x)<.43&&Math.abs(carton.model.position.z-z)<.39);
+  }
+  function showChoice(){
+    if(!clearBoxes()||canTour())return;
+    dialogTitle.textContent=roommate.name;
+    dialogWhen.textContent=dorm+' · Move-in day';
+    dialogLine.textContent='That’s the last box. I heard people down the hall setting up their rooms. Want to take a look, or get settled here?';
+    choices.replaceChildren();
+    for(const [value,label] of [['explore','Explore the hall'],['stay','Stay in your room']]){
+      const option=document.createElement('button');
+      option.type='button';option.textContent=label;
+      if(value==='explore')option.className='primary';
+      option.onclick=()=>{
+        moveIn.choose(value);
+        dialog.close();
+        say(value==='explore'?'The door is open. Walk into the hall and knock on a neighbor’s door.':'Stay as long as you like. You can decide again at your door.');
+      };
+      choices.append(option);
+    }
+    clear();
+    open(dialog);
+  }
+  function findAction(){
+    if(held)return distance(player,bay)<1.55?{type:'store',label:'Set down '+held.title.toLowerCase()}:null;
+    if(!clearBoxes()){
+      let nearest=null,best=1.29;
+      for(const carton of cartonModels){
+        if(moveIn.progress().boxes.includes(carton.id))continue;
+        const d=distance(player,carton.model.position);
+        if(d<best){best=d;nearest=carton;}
+      }
+      return nearest?{type:'pickup',label:'Pick up '+nearest.title.toLowerCase(),carton:nearest}:null;
+    }
+    if(!canTour())return distance(player,roomDoor)<1.38?{type:'decide',label:'Talk about exploring the hall'}:null;
+    if(distance(player,lobbyDoor)<1.02)return {type:'exit',label:'Go outside'};
+    for(const room of neighbors){
+      if(player.z>2&&distance(player,{x:room.x,z:roomDoor.z})<1.38&&!opened.has(room.id)){
+        return {type:'knock',label:'Knock on room '+room.id,room};
+      }
+    }
+    return null;
+  }
+  function interact(){
+    if(!active||dialog.open)return;
+    const current=findAction();
+    if(!current)return;
+    switch(current.type){
+      case 'pickup':
+        held=current.carton;
+        say('Carry it to the striped storage mat by the window.');
+        break;
+      case 'store':
+        moveIn.deliver(held.id);
+        say(held.title+' stored.');
+        held=null;
+        syncCartons();
+        if(clearBoxes())showChoice();
+        break;
+      case 'decide':showChoice();break;
+      case 'knock':
+        opened.add(current.room.id);
+        say('Come in! The door to '+current.room.id+' is open.');
+        break;
+      case 'exit':leave();break;
+    }
+    if(active)updateHud();
+  }
+  function move(dt,strafe,forward){
+    const length=Math.hypot(strafe,forward);
+    if(length>.025){
+      const scale=dt*(held?2.1:3.65)/Math.max(1,length);
+      const dx=strafe*scale,dz=-forward*scale;
+      if(!blocked(player.x+dx,player.z))player.x+=dx;
+      if(!blocked(player.x,player.z+dz))player.z+=dz;
+      player.yaw=Math.atan2(dx,dz);
+      walk+=Math.hypot(dx,dz);
+    }
+    avatar.model.rotation.y=player.yaw;
+    avatar.model.position.set(player.x,.035,player.z);
+    avatar.pose(walk,length>.025);
+    if(held){
+      avatar.gesture(-1.05,-1.05,.05,-.05);
+      held.model.position.set(player.x+Math.sin(player.yaw)*.48,.79,player.z+Math.cos(player.yaw)*.48);
+      held.model.rotation.y=player.yaw;
+    }
+    const room=neighbors.find(room=>opened.has(room.id)&&Math.abs(player.x-room.x)<1.8&&player.z<1.42);
+    if(room&&room!==nearRoom){
+      if(!moveIn.progress().visited.includes(room.id)){
+        moveIn.visit(room.id);
+        say(moveIn.progress().visited.length===neighbors.length?
+          'Both rooms visited. You can keep exploring or go outside.':room.title+' · '+room.details);
+      }else say(room.title+' · '+room.details);
+    }
+    nearRoom=room;
+  }
+  function updateHud(){
+    const {boxes,visited}=moveIn.progress();
+    action=findAction();
+    const touring=canTour();
+    write(task,clearBoxes()?(touring?(visited.length===neighbors.length?'Move-in preview complete':'Meet the neighbors'):'Boxes stored'):'Move the boxes');
+    write(progress,touring?visited.length+' / '+neighbors.length+' rooms visited':boxes.length+' / '+dormBoxIds.length+' boxes stored');
+    const hint=held?'Carrying '+held.title.toLowerCase()+' · walk to the striped mat.':
+      touring?(visited.length===neighbors.length?'Move-in preview complete. The lobby door leads outside.':'Knock, then walk into the open room.'):
+        clearBoxes()?'Approach your door when you’re ready to explore.':'Walk up to a box, then pick it up.';
+    write(message,noticeLeft>0?notice:hint);
+    button.hidden=!action;
+    if(action)write(buttonText,action.label);
+  }
+  function draw(renderer,dt,strafe,forward,paused=false){
+    if(!paused)move(dt,strafe,forward);
+    noticeLeft=Math.max(0,noticeLeft-dt);
+    hallModel.visible=canTour();
+    updateHud();
+    const aspect=renderer.domElement.width/Math.max(1,renderer.domElement.height);
+    const height=Math.max(8.5,9.6/aspect);
+    if(camera.top!==height/2||camera.right!==height*aspect/2){
+      camera.left=-height*aspect/2;camera.right=-camera.left;
+      camera.top=height/2;camera.bottom=-camera.top;
+      camera.updateProjectionMatrix();
+    }
+    const follow=canTour()?(Math.abs(player.x)>3.1?.75:.28):0;
+    const targetZ=player.z>1.65?2.75:Math.abs(player.x)>4.15?-.60:-1.96;
+    const smooth=1-Math.exp(-dt*7);
+    target.x=T.MathUtils.lerp(target.x,player.x*follow,smooth);
+    target.z=T.MathUtils.lerp(target.z,targetZ,smooth);
+    camera.position.set(target.x,13,target.z+8.9);
+    camera.lookAt(target);
+    renderer.render(interior,camera);
+  }
+  button.addEventListener('click',interact);
+  return {enter,exit,interact,draw,entrance,get active(){return active;},
+    snapshot:()=>({x:player.x,z:player.z,held:held?.id??null,action:action?.type??null,opened:[...opened]})};
+}

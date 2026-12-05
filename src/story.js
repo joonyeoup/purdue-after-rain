@@ -1,6 +1,6 @@
 import { majors } from './majors.js';
 import { majorLecture, sharedLectures } from './story-lectures.js';
-import { chapterOneBeat, chapterOneCourses, dormsFor, newFirstWeek, supportedDorms, validFirstWeek } from './story-chapter-one.js';
+import { chapterOneBeat, dormsFor, newFirstWeek, supportedDorms, validFirstWeek } from './story-chapter-one.js';
 
 export const storyKey='purdue-story-v1';
 export const genders=['Man','Woman'];
@@ -109,7 +109,6 @@ export const creditsToGraduate=24;
 export const chapterCount=8;
 export const legacySemesters=4;
 const creditsPerCourse=3;
-export const chapterOneCredits=chapterOneCourses*creditsPerCourse;
 const grades={A:4,C:2};
 
 export function newStory({name,gender,major,dorm}){
@@ -126,8 +125,10 @@ export function readStory(storage){
         ![0,1,2].includes(save.step)||typeof save.assignmentPassed!=='boolean'||typeof save.graduated!=='boolean'||
         (save.graduated&&save.grades.length!==legacySemesters*2))return null;
     if(Object.hasOwn(save,'firstWeek')){
-      if(!validFirstWeek(save.firstWeek)||!dormsFor(save.gender).includes(save.dorm)||save.graduated||save.grades.length>chapterOneCourses||
-          (save.grades.length>0&&!save.firstWeek.followedUp)||(save.firstWeek.complete&&save.grades.length!==chapterOneCourses))return null;
+      if(save.firstWeek&&Object.hasOwn(save.firstWeek,'intro')&&!Object.hasOwn(save.firstWeek,'boxes')){
+        save.firstWeek=newFirstWeek();
+      }
+      if(!validFirstWeek(save.firstWeek)||!dormsFor(save.gender).includes(save.dorm)||save.graduated)return null;
     }
     const affiliation=save.affiliation??(save.rush?.status==='joined'?save.rush.house:undefined);
     delete save.rush;
@@ -144,7 +145,7 @@ export function report(story){
 }
 
 export function objective(story,schedule){
-  if(story.graduated||story.firstWeek?.complete)return null;
+  if(story.graduated)return null;
   const beat=chapterOneBeat(story);
   if(beat)return beat;
   const index=story.grades.length;
