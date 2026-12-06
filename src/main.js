@@ -1302,8 +1302,9 @@ async function boot(){
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas)clear();});
   addEventListener('keydown',event=>{
     if(story?.modal||dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||phiEntry.open||shopDialog.open||characterDialog.open||passportDialog.open||dieDialog.open||photoMode.active||isCaught()||ampmArrest!==null)return;
-    if(import.meta.env?.STORY!==false&&storyDorm?.active){
-      if(event.code==='KeyE'&&!event.repeat){event.preventDefault();storyDorm.interact();}
+    if(import.meta.env?.STORY!==false&&(storyDining?.active||storyDorm?.active)){
+      const room=storyDining?.active?storyDining:storyDorm;
+      if(event.code==='KeyE'&&!event.repeat){event.preventDefault();room.interact();}
       if(event.code==='KeyL'&&!event.repeat){event.preventDefault();story.show();}
       if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code)){
         event.preventDefault();pressed.add(event.code);
@@ -1340,7 +1341,7 @@ async function boot(){
   addEventListener('keyup',event=>pressed.delete(event.code));
   function turn(dx,dy){yaw+=dx*.003;pitch=T.MathUtils.clamp(pitch-dy*.0028,-.72,.72);}
   canvas.addEventListener('pointerdown',e=>{
-    if(import.meta.env?.STORY!==false&&storyDorm?.active)return;
+    if(import.meta.env?.STORY!==false&&(storyDorm?.active||storyDining?.active))return;
     if(!playing||isCaught()||ampmArrest!==null||e.button!==0||document.pointerLockElement===canvas)return;
     canvas.setPointerCapture(e.pointerId);
     pointer={id:e.pointerId,x:e.clientX,y:e.clientY,distance:0};
@@ -1818,7 +1819,7 @@ async function boot(){
   function hud(){
     if(import.meta.env?.STORY!==false&&storyDorm){
       storyDorm.entrance.hidden=!nearStoryDorm();
-      updateStoryLunch();
+      updateStoryOutingButton();
     }
     const nearest=poi.reduce((best,p)=>{
       const d=Math.hypot(p.x-position.x,p.z-position.z);
@@ -1979,7 +1980,7 @@ async function boot(){
       if(bellTowerCurse&&pete.phase==='quiet')bellTowerCurse=false;
     }
   }
-  let drawLecture,makeLectureRoom,storyDorm,nearStoryDorm,updateStoryLunch;
+  let drawLecture,makeLectureRoom,storyDorm,storyDining,nearStoryDorm,updateStoryOutingButton,updateStoryCompanion;
   function enterStoryDorm(fromOutside=false){
     document.exitPointerLock?.();
     clear();resetEmotes();
@@ -1988,10 +1989,11 @@ async function boot(){
   }
   function render(dt){
     if(contextLost)return;
-    if(import.meta.env?.STORY!==false&&storyDorm?.active){
+    if(import.meta.env?.STORY!==false&&(storyDorm?.active||storyDining?.active)){
+      const room=storyDining?.active?storyDining:storyDorm;
       const forward=Number(pressed.has('KeyW')||pressed.has('ArrowUp'))-Number(pressed.has('KeyS')||pressed.has('ArrowDown'))-stick.z;
       const strafe=Number(pressed.has('KeyD')||pressed.has('ArrowRight'))-Number(pressed.has('KeyA')||pressed.has('ArrowLeft'))+stick.x;
-      storyDorm.draw(renderer,dt,strafe,forward,story.modal);
+      room.draw(renderer,dt,strafe,forward,story.modal);
       return;
     }
     if(import.meta.env?.STORY!==false&&story.lesson){
@@ -2044,6 +2046,7 @@ async function boot(){
     lazySlayterHill.update(dt,runtime,camera,position,tier,evening,weather,world.snowCover.value);
     updatePrecipitation(indoors?{kind:'clear',strength:0}:weather,camera,runtime,1-world.evening.value,tier);
     aircraft.update(dt,runtime,camera.position,evening,weather,tier,indoors);
+    if(import.meta.env?.STORY!==false)updateStoryCompanion?.(dt);
     renderer.render(scene,camera);
     if(playing&&runtime>nextHud){nextHud=runtime+.16;hud();}
   }
@@ -2055,7 +2058,7 @@ async function boot(){
     if(minStep&&interval<minStep){requestAnimationFrame(loop);return;}
     last=now;
     if(!contextLost){
-      if(!idle&&!storyDorm?.active){
+      if(!idle&&!storyDorm?.active&&!storyDining?.active){
         frameAvg+=(Math.min(100,interval)-frameAvg)*.08;
         if(quality.value==='Auto'&&runtime>nextQuality){
           nextQuality=runtime+2.5;
@@ -2078,51 +2081,66 @@ async function boot(){
   }
   let story=null;
   if(import.meta.env?.STORY!==false){
-    const [{campusStory},{lectureRoom},{createStoryDorm},{fordDining}]=await Promise.all([
+    const [{campusStory},{lectureRoom},{createStoryDorm},{fordDining,krachLawn},{createStoryDining},{storyCompanion}]=await Promise.all([
       import('./story-ui.js'),import('./lecture-room.js'),import('./story-dorm.js'),import('./story-chapter-one.js'),
+      import('./story-dining.js'),import('./story-companion.js'),
     ]);
     makeLectureRoom=lectureRoom;
     const storyPlaces=new Map(poi.map(place=>[place.name,place]));
     storyPlaces.set('Meredith South',{
       name:'Meredith South',x:-796.8,z:333.7,arrival:[-796.8,352,-.04],approach:[-796.8,352],
     });
+    storyPlaces.set(krachLawn,{
+      name:krachLawn,x:-612,z:63,arrival:[-624,48,.02],approach:[-624,48],lookAt:[-612,63],
+    });
     const storyTargets=new Map();
-    const lunchButton=$('#story-lunch-meet');
+    const outingButton=$('#story-outing-action');
     const lunchPlace=storyPlaces.get(fordDining);
-    let lunchActor=null;
-    function clearLunchActor(){
-      lunchActor?.model.removeFromParent();
-      lunchActor?.dispose();
-      lunchActor=null;
+    let companionActor=null,companion=null;
+    function clearCompanion(){
+      companionActor?.model.removeFromParent();
+      companionActor?.dispose();
+      companionActor=companion=null;
     }
-    updateStoryLunch=()=>{
-      const roommate=story.lunchRoommate;
-      const [x,z]=lunchPlace.approach;
-      const meeting=roommate&&!indoors&&playing&&distanceTo([x,z])<20;
-      lunchButton.hidden=!meeting||!story.canMeetAtFord();
-      if(!meeting){
-        if(lunchActor)lunchActor.model.visible=false;
-        return;
+    updateStoryCompanion=dt=>{
+      const roommate=story.outingRoommate;
+      if(!roommate){clearCompanion();return;}
+      if(!companionActor){
+        companionActor=person(roommate.jacket,roommate.skin,roommate.style);
+        companionActor.model.name='Story roommate companion';
+        scene.add(companionActor.model);
+        companion=storyCompanion(companionActor,(x,z)=>world.ground(x,z));
       }
-      if(!lunchActor){
-        lunchActor=person(roommate.jacket,roommate.skin,roommate.style);
-        lunchActor.model.position.set(x,world.ground(x,z),z);
-        lunchActor.pose(0,false);
-        scene.add(lunchActor.model);
-      }
-      lunchActor.model.visible=true;
-      lunchActor.model.rotation.y=Math.atan2(position.x-x,position.z-z);
-      lunchButton.textContent='Meet '+roommate.name+' at Ford';
+      companionActor.model.visible=playing&&!indoors&&!isCaught();
+      companion.update(position.x,position.z,avatar.model.rotation.y,dt);
     };
-    lunchButton.onclick=()=>{
-      if(story.meetAtFord())lunchButton.hidden=true;
+    updateStoryOutingButton=()=>{
+      const action=story.outingAction;
+      outingButton.hidden=!action;
+      if(action)outingButton.textContent=action.label;
+    };
+    outingButton.onclick=()=>{
+      if(story.outingAction?.run())outingButton.hidden=true;
     };
     story=campusStory({
       open,
       isInDorm:()=>Boolean(storyDorm?.active),
+      inOwnRoom:()=>Boolean(storyDorm?.inOwnRoom),
+      enterFord(roommate,chooseFood,finished){
+        document.exitPointerLock?.();
+        clear();resetEmotes();
+        velocity.set(0,0,0);
+        guide.clear();
+        storyDining=createStoryDining({avatar,roommate,chooseFood,leave(meal){
+          storyDining=null;
+          scene.add(avatar.model);
+          travel(lunchPlace);
+          finished(meal);
+        }});
+      },
       start(dorm,major,roommates,moveIn){
-        clearLunchActor();
-        lunchButton.hidden=true;
+        clearCompanion();
+        outingButton.hidden=true;
         onlineSetting.checked=false;onlineSetting.disabled=true;online.setEnabled(false);
         selectedMajor=majorById(major);settingsMajor.disabled=true;syncMajor();
         start();
@@ -2212,6 +2230,8 @@ async function boot(){
   if(!import.meta.env?.PROD){
     window.campusDebug={
       storyDorm:()=>storyDorm?.active?storyDorm.snapshot():null,
+      storyDining:()=>storyDining?.active?storyDining.snapshot():null,
+      storyCompanion:()=>scene.getObjectByName('Story roommate companion')?.position.toArray()??null,
       async visual(name,hour,mode='Medium',weatherKind='clear'){
         const [x,z,h,tx,tz,th]=reviewViews[name];
         position.set(x,world.ground(x,z)+.30,z);
@@ -2327,7 +2347,8 @@ async function boot(){
       aim:(angle,tilt=0)=>{yaw=angle;pitch=tilt;},
       bench(n=30){
         const gl=renderer.getContext(),pixels=new Uint8Array(4);
-        const draw=storyDorm?.active?()=>storyDorm.draw(renderer,0,0,0,true):()=>renderer.render(scene,camera);
+        const room=storyDining?.active?storyDining:storyDorm;
+        const draw=room?.active?()=>room.draw(renderer,0,0,0,true):()=>renderer.render(scene,camera);
         draw();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
         const start=performance.now();
         for(let i=0;i<n;i++)draw();

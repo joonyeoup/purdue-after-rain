@@ -1,8 +1,9 @@
 import * as T from 'three';
 import { landmarkBuilder } from './landmark-builder.js';
 import { person } from './people.js';
-import { dormBoxIds, neighborRoomIds } from './story-chapter-one.js';
+import { dormBoxIds, neighborRoomIds, roommateIsFollowing } from './story-chapter-one.js';
 import { storyDormProfile } from './story-dorm-floors.js';
+import { storyCompanion } from './story-companion.js';
 import { buildStoryDormWing } from './story-dorm-wing.js';
 
 const ownRoom={left:-4.2,right:4.2,front:-5.5,back:1.8};
@@ -269,6 +270,9 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
     return actor;
   });
 
+  const follower=storyCompanion(roommateActors[0],()=>.025,.90);
+  let wasFollowing=false;
+
   function clearBoxes(){return moveIn.progress().boxes.length===dormBoxIds.length;}
   function canTour(){return moveIn.progress().hallChoice==='explore';}
   function hallIsOpen(){return moveIn.progress().hallChoice!==null;}
@@ -290,6 +294,8 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
     const atLobby=fromOutside&&hallIsOpen();
     player.x=0;player.z=atLobby?3.81:.91;player.yaw=Math.PI;
     target.set(0,0,atLobby?2.34:-1.96);
+    follower.reset(player.x,player.z,player.yaw);
+    wasFollowing=roommateIsFollowing(moveIn.progress());
     avatar.model.rotation.set(0,Math.PI,0);
     avatar.model.position.set(player.x,.035,player.z);avatar.model.visible=true;
     interior.add(avatar.model);
@@ -451,7 +457,11 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
       }
       return nearest?{type:'pickup',label:'Pick up '+nearest.title.toLowerCase(),carton:nearest}:null;
     }
-    if(atHome()&&moveIn.progress().lunch===null&&distance(player,roommateActors[0].model.position)<1.60){
+    const week=moveIn.progress();
+    if(atHome()&&week.bgr==='nap'&&!week.bgrDone&&distance(player,{x:-1.58,z:-3.36})<1.45){
+      return {type:'nap',label:'Take a nap'};
+    }
+    if(atHome()&&week.lunch===null&&distance(player,roommateActors[0].model.position)<1.60){
       return {type:'talk-to-roommate',label:'Talk to '+roommate.name};
     }
     if(!hallIsOpen())return distance(player,roomDoor)<1.38?{type:'decide',label:'Talk about exploring the hall'}:null;
@@ -512,6 +522,7 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
       case 'talk-to-neighbor':showNeighbor(current.room);break;
       case 'talk-to-tour-neighbor':showTourNeighbor(current.room);break;
       case 'talk-to-roommate':moveIn.introduce();break;
+      case 'nap':moveIn.nap();break;
       case 'exit':leave();break;
     }
     if(active)updateHud();
@@ -584,7 +595,18 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
     wing.showRoom(furnishedWingRoom);
     const home=atHome();
     roomModel.visible=home;hallWall.visible=!home;
-    for(const actor of roommateActors)actor.model.visible=home;
+    const following=roommateIsFollowing(moveIn.progress());
+    for(const [index,actor] of roommateActors.entries())actor.model.visible=home||(index===0&&following);
+    if(following){
+      if(!wasFollowing)follower.reset(player.x,player.z,player.yaw);
+      follower.update(player.x,player.z,player.yaw,dt);
+    }
+    else{
+      const actor=roommateActors[0].model;
+      actor.position.set(1.99,.02,-4.55);
+      actor.rotation.y=-.52;
+    }
+    wasFollowing=following;
     for(const carton of cartonModels)carton.model.visible=home;
     updateHud();
     const aspect=renderer.domElement.width/Math.max(1,renderer.domElement.height);
@@ -606,11 +628,18 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
     renderer.render(interior,camera);
   }
   button.addEventListener('click',interact);
-  return {enter,exit,interact,draw,entrance,get active(){return active;},
+  return {enter,exit,interact,draw,entrance,get active(){return active;},get inOwnRoom(){
+    return active&&atHome()&&within(player.x,player.z,ownRoom);
+  },
     snapshot:()=>({x:player.x,z:player.z,held:held?.id??null,action:action?.type??null,opened:[...opened()],
       furnished:furnishedWingRoom?wing.number(furnishedWingRoom,currentFloor):null,
       floor:currentFloor,section:currentSection.name,neighbors:neighbors.map(room=>({number:doorNumber(room),occupied:room===occupiedNeighbor})),
       wingRooms:wing.rooms.map(room=>({number:wing.number(room,currentFloor),occupied:room.occupied,
         locked:room.locked,story:room.neighbor?.title??null})),
-      roommates:roommates.map(resident=>resident.name),beds:profile.beds})};
+      companion:followingPosition(),roommates:roommates.map(resident=>resident.name),beds:profile.beds})};
+
+  function followingPosition(){
+    const {x,z}=roommateActors[0].model.position;
+    return roommateIsFollowing(moveIn.progress())?[x,z]:null;
+  }
 }

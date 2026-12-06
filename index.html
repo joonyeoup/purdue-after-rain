@@ -28,7 +28,7 @@
   <div class="ampm-actions"><button id="ampm-accept" type="button">Accept <kbd>G</kbd></button><button id="ampm-decline" type="button">Decline <kbd>H</kbd></button></div>
 </aside>
 <div id="world-tools">
-  <!-- story-dev --><button id="story-lunch-meet" type="button" hidden>Meet your roommate</button><!-- /story-dev -->
+  <!-- story-dev --><button id="story-outing-action" type="button" hidden></button><!-- /story-dev -->
   <button id="paint-button" type="button">Paint <kbd>P</kbd></button>
   <button id="squirrel-collect" type="button" hidden>Meet squirrel <kbd>K</kbd></button>
   <button id="ignite-button" type="button" hidden>Ignite <kbd>B</kbd></button>
@@ -96,6 +96,16 @@
   </aside>
   <div class="story-dorm-controls"><kbd>W A S D</kbd> / <kbd>↑ ↓ ← →</kbd> Move</div>
   <button id="story-dorm-interact" type="button" hidden><span id="story-dorm-interact-text"></span> <kbd>E</kbd></button>
+</div>
+<div id="story-dining-panel" hidden>
+  <aside class="story-dorm-taskcard" aria-label="Ford lunch objective">
+    <small>Ford Dining Court</small>
+    <h2>Lunch at Ford</h2>
+    <p id="story-dining-menu-date"></p>
+    <p id="story-dining-message" role="status"></p>
+  </aside>
+  <div class="story-dorm-controls"><kbd>W A S D</kbd> / <kbd>↑ ↓ ← →</kbd> Move</div>
+  <button id="story-dining-interact" type="button" hidden><span></span> <kbd>E</kbd></button>
 </div>
 <!-- /story-dev -->
 </section>

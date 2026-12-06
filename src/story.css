@@ -74,11 +74,11 @@ body:has(#story-scene[open]) :is(header,footer,#hud){visibility:hidden}
 }
 
 .move-in-preview :is(.story-metrics,#story-progress,details.story-section){display:none}
-body.story-dorm .toolbar button:not(#story-button),
-body.story-dorm #hud > :not(#story-dorm-panel,#touch),
-body.story-dorm #touch .touch-actions{display:none}
-body.story-dorm #touch{justify-content:flex-start}
-#story-dorm-panel{position:absolute;inset:0;pointer-events:none}
+body:is(.story-dorm,.story-dining) .toolbar button:not(#story-button),
+body:is(.story-dorm,.story-dining) #hud > :not(#story-dorm-panel,#story-dining-panel,#touch),
+body:is(.story-dorm,.story-dining) #touch .touch-actions{display:none}
+body:is(.story-dorm,.story-dining) #touch{justify-content:flex-start}
+#story-dorm-panel,#story-dining-panel{position:absolute;inset:0;pointer-events:none}
 .story-dorm-taskcard{
   position:absolute;top:clamp(72px,10vh,110px);left:clamp(12px,3vw,40px);
   padding:12px 15px;width:min(285px,calc(100vw - 24px));
@@ -90,7 +90,7 @@ body.story-dorm #touch{justify-content:flex-start}
 #story-dorm-progress{font-size:.83rem;color:#f6d8a0;font-weight:650}
 .story-dorm-taskcard .story-dorm-floor{font-size:.75rem;color:#ded6c9;margin:.20rem 0 .45rem}
 #story-dorm-message{font-size:.78rem;line-height:1.35;margin:.36rem 0 0}
-#story-dorm-interact,#story-dorm-entrance{
+#story-dorm-interact,#story-dorm-entrance,#story-dining-interact{
   position:absolute;bottom:109px;left:50%;transform:translateX(-50%);
   border-color:#cfa86c;color:#fae3b2;padding:.55rem 1rem;white-space:nowrap;pointer-events:auto;
 }
@@ -101,8 +101,8 @@ body.story-dorm #touch{justify-content:flex-start}
 @media(pointer:coarse){
   .story-dorm-taskcard{top:65px}
   .story-dorm-controls{display:none}
-  #story-dorm-interact,#story-dorm-entrance{bottom:155px;min-height:44px}
-  #story-dorm-interact kbd,#story-dorm-entrance kbd{display:none}
+  #story-dorm-interact,#story-dorm-entrance,#story-dining-interact{bottom:155px;min-height:44px}
+  #story-dorm-interact kbd,#story-dorm-entrance kbd,#story-dining-interact kbd{display:none}
 }
 @media(max-height:520px){
   .story-dorm-taskcard{top:52px;padding:7px 10px}
@@ -119,3 +119,5 @@ body.story-dorm #touch{justify-content:flex-start}
 .story-floor-options button small{color:#ded6c9;font-size:.7rem;font-variant-numeric:tabular-nums;white-space:nowrap}
 .story-floor-options button[aria-current]{border-color:var(--gold);color:var(--gold)}
 @media(pointer:coarse){#story-scene .story-floor-options button{min-height:44px}}
+
+#story-dining-menu-date,#story-dining-message{margin:.35rem 0;font-size:.8rem;line-height:1.35}

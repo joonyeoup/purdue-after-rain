@@ -1,10 +1,11 @@
+import { fordMenuSource } from './story-ford-menu.js';
 import { majors, majorById } from './majors.js';
 import { chapterCount, completeObjective, creditsToGraduate, curriculum, genders, legacySemesters, newStory,
   objective, readStory, report, storyKey } from './story.js';
-import { dormBoxIds, dormsFor, fordDining, fordMeals, housingSource, neighborRoomIds, reasonsForPurdue, roommatesFor }
+import { dormBoxIds, dormsFor, fordDining, housingSource, krachLawn, neighborRoomIds, nextMorningPlans, reasonsForPurdue, roommateIsFollowing, roommatesFor }
   from './story-chapter-one.js';
 
-export function campusStory({open,start,near,route,travel,clearRoute,isInDorm}){
+export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,inOwnRoom,enterFord}){
   const get=id=>document.getElementById('story-'+id);
   const setup=get('setup'),journal=get('journal'),profile=get('profile'),quiz=get('quiz');
   const resume=get('resume'), resumeGender=resume.elements.gender;
@@ -78,13 +79,13 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm}){
       'A fresh start':'I get that. It’s easier to start fresh when you know a few people.',
       'The campus':'There’s a lot to see here. I’ve barely made it past the dorm.',
     }[story.firstWeek.roommateIntro.reason];
-    roommateScene(reply+' Want to grab lunch at Ford Dining Court? I can meet you by the entrance.',[
+    roommateScene(reply+' Want to walk to Ford Dining Court together?',[
       storyButton('Grab lunch at Ford',()=>{
         changeMoveIn(week=>{
           week.hallChoice??='stay';
           week.lunch='accepted';
         });
-        roommateScene('I’ll meet you at the entrance. Take the lobby door out to campus. Your journal has directions if you need them.',[
+        roommateScene('I’ll walk with you. Take the lobby door out to campus. Your journal has directions if you need them.',[
           storyButton('See you there',()=>scene.close(),true),
         ]);
       },true),
@@ -144,26 +145,97 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm}){
     return story?.firstWeek?.lunch==='accepted'&&!isInDorm()&&near(fordDining);
   }
 
+  function chooseFordFood(station,choose){
+    const source=document.createElement('a');
+    source.href=fordMenuSource;
+    source.target='_blank';
+    source.rel='noopener noreferrer';
+    source.textContent='Purdue’s daily lunch menu';
+    roommateScene('Pick something from '+station.name+'. You can change your tray before we sit down.',[
+      ...station.items.map(meal=>storyButton(meal,()=>{choose(meal);scene.close();})),
+      source,
+    ],fordDining);
+  }
+
   function meetAtFord(){
     if(!canMeetAtFord())return false;
-    roommateScene('You found it! Let’s grab a tray. What are you having?',fordMeals.map(meal=>
-      storyButton(meal,()=>{
-        roommateScene('Good choice. Let’s get a table by the window. After lunch, we can head back to the dorm.',[
-          storyButton('Finish lunch',()=>{
-            changeMoveIn(week=>{week.lunch=meal;});
-            clearRoute();
-            scene.close();
-            show();
-          },true),
-        ],fordDining);
-      })
-    ),fordDining);
+    if(journal.open)journal.close();
+    enterFord(roommates[0],chooseFordFood,meal=>{
+      if(!meal)return;
+      changeMoveIn(week=>{week.lunch=meal;});
+      clearRoute();
+      afterLunch();
+    });
     return true;
+  }
+
+  function afterLunch(){
+    if(story.firstWeek.bgr!==null)return;
+    roommateScene('The Boiler Gold Rush crowd is getting together on Krach Lawn. Want to go check it out, or head back for a nap?',[
+      storyButton('Go to Krach Lawn',()=>chooseAfternoon('bgr'),true),
+      storyButton('Head back for a nap',()=>chooseAfternoon('nap')),
+    ],fordDining);
+  }
+
+  function chooseAfternoon(choice){
+    changeMoveIn(week=>{week.bgr=choice;});
+    scene.close();
+    if(!isInDorm())feedback=route(choice==='bgr'?krachLawn:story.dorm);
+  }
+
+  function canCheckIn(){
+    const week=story?.firstWeek;
+    return week?.bgr==='bgr'&&!week.bgrDone&&!isInDorm()&&near(krachLawn);
+  }
+
+  function checkInAtKrach(){
+    if(!canCheckIn())return false;
+    roommateScene('Our team lead Taylor is over there. They’re introducing people and asking who wants to get breakfast together tomorrow.',[
+      storyButton('Meet the BGR group',()=>{
+        changeMoveIn(week=>{week.bgrDone=true;});
+        clearRoute();
+        planTomorrow();
+      },true),
+    ],krachLawn);
+    return true;
+  }
+
+  function nap(){
+    const week=story.firstWeek;
+    if(week.bgr!=='nap'||week.bgrDone||!inOwnRoom())return;
+    roommateScene('Get some rest. We can do a quiet walk tomorrow before campus gets busy.',[
+      storyButton('Take a nap',()=>{
+        roommateScene('A little later, you wake up rested. Your roommate has an idea for tomorrow morning.',[
+          storyButton('Wake up',()=>{
+            changeMoveIn(record=>{record.bgrDone=true;});
+            clearRoute();
+            planTomorrow();
+          },true),
+        ]);
+      },true),
+    ]);
+  }
+
+  function planTomorrow(){
+    const week=story.firstWeek;
+    if(!week.bgrDone||week.nextMorning)return;
+    const joined=week.bgr==='bgr';
+    roommateScene(joined?
+      'Taylor added us to the group breakfast plan. You can confirm a spot and meet more of the group tomorrow.':
+      'You look more rested. Want to plan an early walk before breakfast? We can see campus while it’s quiet.',[
+      storyButton(joined?'Confirm group breakfast':'Plan the early walk',()=>{
+        changeMoveIn(record=>{record.nextMorning=nextMorningPlans[record.bgr];});
+        scene.close();
+        show();
+      },true),
+      storyButton('Decide tomorrow',()=>scene.close()),
+    ],joined?krachLawn:story.dorm);
   }
 
   const moveIn={
     progress:()=>story.firstWeek,
     introduce:showRoommateIntro,
+    nap,
     rememberFordTip(){
       if(!story.firstWeek.fordTip)changeMoveIn(week=>{week.fordTip=true;});
     },
@@ -294,29 +366,45 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm}){
     if(story.firstWeek){
       const {boxes,visited}=story.firstWeek;
       get('objective').textContent=next.label;
-      const lunch=next.kind==='lunch';
       const inDorm=isInDorm();
+      const lunch=next.kind==='lunch';
+      const bgr=next.kind==='bgr';
+      const wantsNap=next.kind==='nap';
       const atFord=canMeetAtFord();
+      const atBgr=canCheckIn();
+      const canNap=wantsNap&&inOwnRoom();
       const intro=story.firstWeek.lunch===null&&boxes.length===dormBoxIds.length&&inDorm;
       get('destination').textContent=next.place;
       get('notes').hidden=false;
-      get('notes').textContent=lunch?(
-        inDorm?'Leave through the lobby to start the walk to Ford.':
-          atFord?'Meet '+roommates[0].name+' at the entrance.':
+      let note;
+      if(lunch){
+        note=inDorm?'Leave through the lobby and walk to Ford together.':
+          atFord?'Enter Ford with '+roommates[0].name+'.':
             story.firstWeek.fordTip?'Your neighbor’s tip: Ford is on West Stadium Avenue, near Cary Quad. Follow the walking directions.':
-              'Follow the walking directions to Ford to meet '+roommates[0].name+'.'
-      ):boxes.length<dormBoxIds.length?
-        `${boxes.length} of ${dormBoxIds.length} boxes stored. Carry them to the marked mat by the window.`:
-        story.firstWeek.lunch===null?
-          (inDorm?'Talk with '+roommates[0].name+' about lunch when you’re ready.':
-            'Return to your dorm to talk with '+roommates[0].name+' about lunch.'):
-          `You had ${story.firstWeek.lunch.toLowerCase()} with ${roommates[0].name} at Ford. ${visited.length} of ${neighborRoomIds.length} rooms visited.`;
-      get('travel').hidden=!lunch||inDorm||atFord;
+              'Follow the walking directions to Ford with '+roommates[0].name+'.';
+      }else if(bgr){
+        note=atBgr?'Check in with your BGR group.':'Walk to Krach Lawn to meet your orientation group.';
+      }else if(wantsNap){
+        note=inDorm?'Head to your own room and rest by the bed.':'Return to your dorm to take a nap.';
+      }else if(next.kind==='plan'){
+        note=story.firstWeek.bgr==='bgr'?'You met Taylor and can join the BGR group for breakfast.':'You rested and can plan a quiet early walk with your roommate.';
+      }else if(next.kind==='morning'){
+        note=story.firstWeek.bgr==='bgr'?'Taylor is expecting you at group breakfast tomorrow.':'You and your roommate are planning an early walk tomorrow.';
+      }else if(next.kind==='after-lunch'){
+        note='You had '+story.firstWeek.lunch.toLowerCase()+' at Ford. Talk with your roommate about the afternoon.';
+      }else if(boxes.length<dormBoxIds.length){
+        note=`${boxes.length} of ${dormBoxIds.length} boxes stored. Carry them to the marked mat by the window.`;
+      }else{
+        note=(inDorm?'Talk with ':'Return to your dorm to talk with ')+roommates[0].name+' about lunch. '+visited.length+' of '+neighborRoomIds.length+' rooms visited.';
+      }
+      get('notes').textContent=note;
+      get('travel').hidden=inDorm||!((lunch&&!atFord)||(bgr&&!atBgr)||wantsNap);
       get('warp').hidden=false;
       quiz.hidden=true;
       const action=get('action');
-      action.hidden=!intro&&!atFord;
-      action.textContent=(atFord?'Meet ':'Talk to ')+roommates[0].name;
+      action.hidden=!(intro||atFord||atBgr||canNap||next.kind==='plan'||next.kind==='after-lunch');
+      action.textContent=atFord?'Enter Ford with '+roommates[0].name:atBgr?'Check in at Krach Lawn':
+        canNap?'Take a nap':next.kind==='plan'?'Plan tomorrow':'Talk to '+roommates[0].name;
       renderChapters();
       syncHint();
       return;
@@ -391,8 +479,8 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm}){
   };
   get('action').onclick=()=>{
     if(story?.firstWeek){
-      if(next?.kind==='lunch')meetAtFord();
-      else showRoommateIntro();
+      const actions={lunch:meetAtFord,'after-lunch':afterLunch,bgr:checkInAtKrach,nap,plan:planTomorrow,'move-in':showRoommateIntro};
+      actions[next?.kind]?.();
       return;
     }
     if(next?.lesson&&story.step===0)enterLecture();
@@ -408,11 +496,16 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm}){
   get('route').onclick=()=>startRoute(next?.place);
   get('warp').onclick=()=>{if(next){travel(next.place);journal.close();}};
   return {
-    get lunchRoommate(){return story?.firstWeek?.lunch==='accepted'?roommates[0]:null;},
-    meetAtFord,
-    canMeetAtFord,
+    get outingRoommate(){return roommateIsFollowing(story?.firstWeek)?roommates[0]:null;},
+    get outingAction(){
+      if(canMeetAtFord())return {label:'Enter Ford with '+roommates[0].name,run:meetAtFord};
+      if(canCheckIn())return {label:'Check in at Krach Lawn',run:checkInAtKrach};
+      return null;
+    },
     onDormExit(){
-      if(story?.firstWeek?.lunch==='accepted')feedback=route(fordDining);
+      const week=story?.firstWeek;
+      if(week?.lunch==='accepted')feedback=route(fordDining);
+      else if(week?.bgr==='bgr'&&!week.bgrDone)feedback=route(krachLawn);
     },
     get active(){return !!story;},
     get modal(){return setup.open||journal.open||lecture.open||scene.open;},
