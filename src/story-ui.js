@@ -183,7 +183,7 @@ export function campusStory({open,start,near,route,travel,clearRoute}){
       get('notes').textContent=boxes.length<dormBoxIds.length?
         `${boxes.length} of ${dormBoxIds.length} boxes stored. Carry them to the marked mat by the window.`:
         hallChoice==='explore'?`${visited.length} of ${neighborRoomIds.length} rooms visited. The lobby door leads outside.`:
-          'Your boxes are stored. Approach your door when you’re ready to explore.';
+          'Your boxes are stored. Walk through your doorway when you’re ready to explore.';
       get('travel').hidden=quiz.hidden=get('action').hidden=true;
       renderChapters();
       syncHint();

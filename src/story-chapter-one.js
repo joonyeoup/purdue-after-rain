@@ -51,6 +51,7 @@ export function chapterOneBeat(story){
   if(!week)return null;
   const label=week.boxes.length<dormBoxIds.length?'Move the boxes':
     week.visited.length===neighborRoomIds.length?'Move-in preview complete':
-      week.hallChoice==='explore'?'Check out the neighbors’ rooms':'Decide whether to explore the hall';
+      week.hallChoice==='explore'?'Check out the neighbors’ rooms':
+        week.hallChoice==='stay'?'Explore the hall when ready':'Decide whether to explore the hall';
   return {label,place:story.dorm,kind:'move-in'};
 }

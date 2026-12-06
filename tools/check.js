@@ -754,10 +754,20 @@ try{
     await dialog.getByRole('heading',{name:'Eli',exact:true}).waitFor();
     await dialog.getByRole('button',{name:'Stay in your room'}).click();
     assert.equal(await progress.textContent(),'3 / 3 boxes stored');
-    await walk([0,-3.47],[0,.88]);
-    await action.getByText('Talk about exploring the hall').click();
-    await dialog.getByRole('button',{name:'Explore the hall'}).click();
-    await walk([0,3.82],[-3.10,3.82]);
+    await dialog.waitFor({state:'hidden'});
+    const afterStay=await storyPage.evaluate(()=>campusDebug.storyDorm().x);
+    await storyPage.keyboard.down('KeyD');
+    try {
+      await storyPage.waitForFunction(from=>campusDebug.storyDorm().x>from+.22,afterStay);
+    } finally {
+      await storyPage.keyboard.up('KeyD');
+    }
+    await walk([0,-3.47],[0,3.82]);
+    await storyPage.getByText('0 / 2 rooms visited',{exact:true}).waitFor();
+    await action.getByText('Go outside').click();
+    await storyPage.getByRole('button',{name:'Enter your dorm'}).click();
+    assert.ok(await storyPage.evaluate(()=>campusDebug.storyDorm().z>3));
+    await walk([-3.10,3.82]);
     await action.getByText('Choose a floor').click();
     const eastFloors=dialog.getByRole('group',{name:'East Tower'}).getByRole('button');
     assert.deepEqual(await eastFloors.locator('small').allTextContents(),[

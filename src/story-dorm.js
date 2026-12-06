@@ -263,6 +263,7 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
 
   function clearBoxes(){return moveIn.progress().boxes.length===dormBoxIds.length;}
   function canTour(){return moveIn.progress().hallChoice==='explore';}
+  function hallIsOpen(){return moveIn.progress().hallChoice!==null;}
   function say(text){notice=text;noticeLeft=4.5;}
   function syncCartons(){
     const {boxes}=moveIn.progress();
@@ -278,7 +279,7 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
     for(const id of moveIn.progress().visited)opened().add(id);
     syncNeighborRooms();
     syncCartons();
-    const atLobby=fromOutside&&canTour();
+    const atLobby=fromOutside&&hallIsOpen();
     player.x=0;player.z=atLobby?3.81:.91;player.yaw=Math.PI;
     target.set(0,0,atLobby?2.34:-1.96);
     avatar.model.rotation.set(0,Math.PI,0);
@@ -299,19 +300,19 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
   }
   function hasPassage(x,z,center){return Math.abs(x-center)<.56&&Math.abs(z-roomDoor.z)<.36;}
   function blocked(x,z){
-    const inMain=atHome()&&(within(x,z,ownRoom)||(canTour()&&hasPassage(x,z,0)));
+    const inMain=atHome()&&(within(x,z,ownRoom)||(hallIsOpen()&&hasPassage(x,z,0)));
     const doors=opened();
     const inNeighbor=neighbors.some(room=>doors.has(room.id)&&(hasPassage(x,z,room.x)||
       within(x,z,{left:room.x-1.95,right:room.x+1.95,front:-3.4,back:1.8})));
     const extendedRoom=wing.rooms.find(room=>!room.locked&&doors.has(room.id)&&(
       (Math.abs(x-room.x)<.45&&Math.abs(z-room.z)<.32)||within(x,z,room.bounds)));
-    if(!inMain&&!inNeighbor&&!extendedRoom&&!(canTour()&&within(x,z,wing.ends)))return true;
+    if(!inMain&&!inNeighbor&&!extendedRoom&&!(hallIsOpen()&&within(x,z,wing.ends)))return true;
     if(extendedRoom&&wing.blockedByFurniture(extendedRoom,x,z))return true;
     if(solids.some(r=>x>=r.left-.17&&x<=r.right+.17&&z>=r.front-.17&&z<=r.back+.17))return true;
     return atHome()&&cartonModels.some(carton=>carton!==held&&Math.abs(carton.model.position.x-x)<.43&&Math.abs(carton.model.position.z-z)<.39);
   }
   function showChoice(){
-    if(!clearBoxes()||canTour())return;
+    if(!clearBoxes()||hallIsOpen())return;
     dialogTitle.textContent=roommate.name;
     dialogWhen.textContent=dorm+' · Move-in day';
     dialogLine.textContent='That’s the last box. Someone down the hall is getting settled, and there’s a vacant room you can look around. Want to go explore?';
@@ -324,7 +325,9 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
       option.onclick=()=>{
         moveIn.choose(value);
         dialog.close();
-        say(value==='explore'?'The door is open. Walk into the hall to visit a neighbor or look inside the vacant room.':'Stay as long as you like. You can decide again at your door.');
+        clear();
+        say(value==='explore'?'The door is open. Walk into the hall to visit a neighbor or look inside the vacant room.':'Take your time. Walk through your doorway when you’re ready to explore.');
+        updateHud();
       };
       choices.append(option);
     }
@@ -406,7 +409,7 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
       }
       return nearest?{type:'pickup',label:'Pick up '+nearest.title.toLowerCase(),carton:nearest}:null;
     }
-    if(!canTour())return distance(player,roomDoor)<1.38?{type:'decide',label:'Talk about exploring the hall'}:null;
+    if(!hallIsOpen())return distance(player,roomDoor)<1.38?{type:'decide',label:'Talk about exploring the hall'}:null;
     if(distance(player,lobbyDoor)<1.02)return {type:'exit',label:'Go outside'};
     if(distance(player,floorPanel)<1.15)return {type:'floor',label:'Choose a floor'};
     const doors=opened();
@@ -472,6 +475,10 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
       if(!blocked(player.x,player.z+dz))player.z+=dz;
       player.yaw=Math.atan2(dx,dz);
       walk+=Math.hypot(dx,dz);
+      if(moveIn.progress().hallChoice==='stay'&&within(player.x,player.z,wing.ends)){
+        moveIn.choose('explore');
+        say('Explore the hall, or use the lobby door to go outside.');
+      }
     }
     avatar.model.rotation.y=player.yaw;
     avatar.model.position.set(player.x,.035,player.z);
@@ -500,7 +507,7 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
     write(progress,touring?visited.length+' / '+neighbors.length+' rooms visited':boxes.length+' / '+dormBoxIds.length+' boxes stored');
     const hint=held?'Carrying '+held.title.toLowerCase()+' · walk to the striped mat.':
       touring?(visited.length===neighbors.length?'Move-in preview complete. The lobby door leads outside.':'Knock at the occupied room or open the vacant one.'):
-        clearBoxes()?'Approach your door when you’re ready to explore.':'Walk up to a box, then pick it up.';
+        clearBoxes()?'Walk through your doorway when you’re ready to explore.':'Walk up to a box, then pick it up.';
     write(message,noticeLeft>0?notice:hint);
     button.hidden=!action;
     if(action)write(buttonText,action.label);
@@ -508,7 +515,7 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
   function draw(renderer,dt,strafe,forward,paused=false){
     if(!paused)move(dt,strafe,forward);
     noticeLeft=Math.max(0,noticeLeft-dt);
-    hallModel.visible=canTour();
+    hallModel.visible=hallIsOpen();
     const doors=opened();
     furnishedWingRoom=null;
     let nearest=6;
@@ -538,7 +545,7 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
       camera.updateProjectionMatrix();
     }
     const extended=Math.abs(player.x)>hall.right-.45;
-    const follow=canTour()?T.MathUtils.lerp(Math.abs(player.x)>3.1?.75:.28,1,
+    const follow=hallIsOpen()?T.MathUtils.lerp(Math.abs(player.x)>3.1?.75:.28,1,
       T.MathUtils.smoothstep(Math.abs(player.x),5.8,9.2)):0;
     const targetZ=extended?player.z:player.z>1.65?2.75:Math.abs(player.x)>4.15?-.60:-1.96;
     const smooth=1-Math.exp(-dt*7);
