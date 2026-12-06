@@ -1193,6 +1193,8 @@ async function boot(){
       talkToEarhartLuke();
       return;
     }
+    const bgrStudent=import.meta.env?.STORY!==false?nearbyBgrStudent?.():null;
+    if(bgrStudent){story.talkToBgrStudent(bgrStudent);return;}
     const student=studentNearby();
     if(!student)return;
     const {name,major,complaint}=student.profile;
@@ -1825,7 +1827,8 @@ async function boot(){
       const d=Math.hypot(p.x-position.x,p.z-position.z);
       return d<best.d?{p,d}:best;
     },{d:Infinity});
-    const placeName=focus||(distanceToAmpmGuest(position)<13?'AM:PM General Store':nearest.d<115?nearest.p.name:position.z>420&&position.x>120?'State Street':'West Lafayette');
+    const atBgr=import.meta.env?.STORY!==false&&bgrCrowd?.model.visible&&bgrCrowd.onLawn(position);
+    const placeName=(atBgr?'Krach Lawn':focus)||(distanceToAmpmGuest(position)<13?'AM:PM General Store':nearest.d<115?nearest.p.name:position.z>420&&position.x>120?'State Street':'West Lafayette');
     $('#place').textContent=placeName;
     passport.notePlace(placeName,{clock,playing});
     $('#weather').textContent=clockText(clock);
@@ -1856,9 +1859,10 @@ async function boot(){
     if(squirrelScore.textContent!==squirrelText)squirrelScore.textContent=squirrelText;
     const lukeNearby=canApproachEarhartLuke();
     earhartLukeActions.hidden=!lukeNearby;
-    const nearby=lukeNearby?null:studentNearby();
-    talkButton.hidden=!nearby;
-    if(nearby&&$('#student-name').textContent!==nearby.profile.name)$('#student-name').textContent=nearby.profile.name;
+    const bgrStudent=import.meta.env?.STORY!==false?nearbyBgrStudent?.():null;
+    const speaker=lukeNearby?null:(bgrStudent?.name??studentNearby()?.profile.name);
+    talkButton.hidden=!speaker;
+    if(speaker&&$('#student-name').textContent!==speaker)$('#student-name').textContent=speaker;
     const kiosk=(!indoors&&!bus&&!anchor&&!isCaught()&&!special.driving()&&!closestBus()&&special.nearPlayer(position)>11.5)?campusRealProps.nearbyInfoKiosk(position):null;
     infoKioskButton.hidden=!kiosk;
     if(kiosk&&$('#info-kiosk-name').textContent!==kiosk.name)$('#info-kiosk-name').textContent=kiosk.name;
@@ -1877,7 +1881,7 @@ async function boot(){
     const nearSpecial=!indoors&&!bus&&!riding&&!isCaught()&&ampmArrest===null&&special.nearPlayer(position)<=11.5;
     specialDriveButton.hidden=!(special.driving()||nearSpecial);
     if(!specialDriveButton.hidden)specialDriveButton.firstChild.textContent=special.driving()?'Exit Boilermaker Special ':'Drive Boilermaker Special ';
-    const pondAllow=!indoors&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&!special.driving()&&(!riding||pondInteract.active())&&!nearby;
+    const pondAllow=!indoors&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&!special.driving()&&(!riding||pondInteract.active())&&!speaker;
     const pondUi=pondAllow?pondInteract.uiState(position):{sitVisible:false,diveVisible:false,sitLabel:'',diveLabel:''};
     pondSitButton.hidden=!pondUi.sitVisible;
     if(pondUi.sitVisible&&pondSitButton.firstChild.textContent!==pondUi.sitLabel)pondSitButton.firstChild.textContent=pondUi.sitLabel;
@@ -1980,7 +1984,7 @@ async function boot(){
       if(bellTowerCurse&&pete.phase==='quiet')bellTowerCurse=false;
     }
   }
-  let drawLecture,makeLectureRoom,storyDorm,storyDining,nearStoryDorm,updateStoryOutingButton,updateStoryCompanion;
+  let drawLecture,makeLectureRoom,storyDorm,storyDining,nearStoryDorm,updateStoryOutingButton,updateStoryCompanion,updateBgrCrowd,nearbyBgrStudent,bgrCrowd;
   function enterStoryDorm(fromOutside=false){
     document.exitPointerLock?.();
     clear();resetEmotes();
@@ -2046,7 +2050,10 @@ async function boot(){
     lazySlayterHill.update(dt,runtime,camera,position,tier,evening,weather,world.snowCover.value);
     updatePrecipitation(indoors?{kind:'clear',strength:0}:weather,camera,runtime,1-world.evening.value,tier);
     aircraft.update(dt,runtime,camera.position,evening,weather,tier,indoors);
-    if(import.meta.env?.STORY!==false)updateStoryCompanion?.(dt);
+    if(import.meta.env?.STORY!==false){
+      updateStoryCompanion?.(dt);
+      updateBgrCrowd?.();
+    }
     renderer.render(scene,camera);
     if(playing&&runtime>nextHud){nextHud=runtime+.16;hud();}
   }
@@ -2081,9 +2088,9 @@ async function boot(){
   }
   let story=null;
   if(import.meta.env?.STORY!==false){
-    const [{campusStory},{lectureRoom},{createStoryDorm},{fordDining,krachLawn},{createStoryDining},{storyCompanion}]=await Promise.all([
+    const [{campusStory},{lectureRoom},{createStoryDorm},{fordDining,krachLawn},{createStoryDining},{storyCompanion},{createStoryBgrCrowd}]=await Promise.all([
       import('./story-ui.js'),import('./lecture-room.js'),import('./story-dorm.js'),import('./story-chapter-one.js'),
-      import('./story-dining.js'),import('./story-companion.js'),
+      import('./story-dining.js'),import('./story-companion.js'),import('./story-bgr-crowd.js'),
     ]);
     makeLectureRoom=lectureRoom;
     const storyPlaces=new Map(poi.map(place=>[place.name,place]));
@@ -2093,14 +2100,25 @@ async function boot(){
     storyPlaces.set(krachLawn,{
       name:krachLawn,x:-612,z:63,arrival:[-624,48,.02],approach:[-624,48],lookAt:[-612,63],
     });
+    const lawn=storyPlaces.get(krachLawn);
+    updateBgrCrowd=()=>{
+      const active=playing&&!indoors&&story.showBgrCrowd&&(position.x-lawn.x)**2+(position.z-lawn.z)**2<120**2;
+      if(active&&!bgrCrowd){
+        bgrCrowd=createStoryBgrCrowd((x,z)=>world.ground(x,z));
+        scene.add(bgrCrowd.model);
+      }
+      if(bgrCrowd)bgrCrowd.model.visible=active;
+    };
+    nearbyBgrStudent=()=>canSpeakNearby()&&!photoMode.active&&!policeChase?bgrCrowd?.nearby(position):null;
     const storyTargets=new Map();
     const outingButton=$('#story-outing-action');
     const lunchPlace=storyPlaces.get(fordDining);
-    let companionActor=null,companion=null;
+    let companionActor=null,companion=null,companionScooter=null;
     function clearCompanion(){
       companionActor?.model.removeFromParent();
       companionActor?.dispose();
       companionActor=companion=null;
+      if(companionScooter)companionScooter.visible=false;
     }
     updateStoryCompanion=dt=>{
       const roommate=story.outingRoommate;
@@ -2109,10 +2127,24 @@ async function boot(){
         companionActor=person(roommate.jacket,roommate.skin,roommate.style);
         companionActor.model.name='Story roommate companion';
         scene.add(companionActor.model);
-        companion=storyCompanion(companionActor,(x,z)=>world.ground(x,z));
+        companion=storyCompanion(companionActor,(x,z)=>world.ground(x,z)+.30);
       }
       companionActor.model.visible=playing&&!indoors&&!isCaught();
-      companion.update(position.x,position.z,avatar.model.rotation.y,dt);
+      const onScooter=riding&&companionActor.model.visible;
+      companion.update(position.x,position.z,avatar.model.rotation.y,dt,onScooter);
+      if(onScooter&&!companionScooter){
+        companionScooter=scooterModel();
+        companionScooter.name='Story roommate scooter';
+        scene.add(companionScooter);
+      }
+      if(companionScooter){
+        companionScooter.visible=onScooter;
+        if(onScooter){
+          companionScooter.position.copy(companionActor.model.position);
+          companionScooter.position.y-=.24;
+          companionScooter.rotation.y=companionActor.model.rotation.y;
+        }
+      }
     };
     updateStoryOutingButton=()=>{
       const action=story.outingAction;
@@ -2232,6 +2264,11 @@ async function boot(){
       storyDorm:()=>storyDorm?.active?storyDorm.snapshot():null,
       storyDining:()=>storyDining?.active?storyDining.snapshot():null,
       storyCompanion:()=>scene.getObjectByName('Story roommate companion')?.position.toArray()??null,
+      storyCompanionScooter(){
+        const model=scene.getObjectByName('Story roommate scooter');
+        return model?.visible?model.position.toArray():null;
+      },
+      storyBgrCrowd:()=>bgrCrowd?.model.visible?bgrCrowd.students:null,
       async visual(name,hour,mode='Medium',weatherKind='clear'){
         const [x,z,h,tx,tz,th]=reviewViews[name];
         position.set(x,world.ground(x,z)+.30,z);

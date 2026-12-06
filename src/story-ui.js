@@ -2,7 +2,7 @@ import { fordMenuSource } from './story-ford-menu.js';
 import { majors, majorById } from './majors.js';
 import { chapterCount, completeObjective, creditsToGraduate, curriculum, genders, legacySemesters, newStory,
   objective, readStory, report, storyKey } from './story.js';
-import { dormBoxIds, dormsFor, fordDining, housingSource, krachLawn, neighborRoomIds, nextMorningPlans, reasonsForPurdue, roommateIsFollowing, roommatesFor }
+import { dormBoxIds, dormsFor, fordDining, fordMeals, housingSource, krachLawn, neighborRoomIds, nextMorningPlans, reasonsForPurdue, roommateIsFollowing, roommatesFor }
   from './story-chapter-one.js';
 
 export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,inOwnRoom,enterFord}){
@@ -62,15 +62,29 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,in
     return option;
   }
 
-  function roommateScene(line,options,where=story.dorm){
-    get('scene-title').textContent=roommates[0].name;
-    get('scene-when').textContent=roommates[0].major+' · '+where;
+  function showScene(name,context,line,options){
+    get('scene-title').textContent=name;
+    get('scene-when').textContent=context;
     get('scene-line').textContent=line;
     sceneChoices.classList.remove('story-floor-options');
     sceneChoices.replaceChildren(...options);
     if(journal.open)journal.close();
     if(!scene.open)open(scene);
     sceneChoices.querySelector('input, button')?.focus();
+  }
+
+  function roommateScene(line,options,where=story.dorm){
+    showScene(roommates[0].name,roommates[0].major+' · '+where,line,options);
+  }
+
+  function talkToBgrStudent({name,conversation}){
+    const [opener,option,reply]=conversation;
+    const finish=()=>scene.close();
+    const context='Boiler Gold Rush · '+krachLawn;
+    showScene(name,context,opener,[
+      storyButton(option,()=>showScene(name,context,reply,[storyButton('See you around',finish,true)]),true),
+      storyButton('Keep walking',finish),
+    ]);
   }
 
   function inviteToLunch(){
@@ -496,6 +510,8 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,in
   get('route').onclick=()=>startRoute(next?.place);
   get('warp').onclick=()=>{if(next){travel(next.place);journal.close();}};
   return {
+    talkToBgrStudent,
+    get showBgrCrowd(){return fordMeals.includes(story?.firstWeek?.lunch);},
     get outingRoommate(){return roommateIsFollowing(story?.firstWeek)?roommates[0]:null;},
     get outingAction(){
       if(canMeetAtFord())return {label:'Enter Ford with '+roommates[0].name,run:meetAtFord};

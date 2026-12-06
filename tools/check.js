@@ -935,6 +935,55 @@ try{
     await storyPage.locator('#story-button').click();
     await journal.getByRole('heading',{name:'Go to Boiler Gold Rush'}).waitFor();
     await journal.getByRole('button',{name:'Fast travel'}).click();
+    await storyPage.waitForFunction(()=>campusDebug.storyBgrCrowd()?.length===60);
+    const crowd=await storyPage.evaluate(()=>campusDebug.storyBgrCrowd());
+    assert.equal(new Set(crowd.map(student=>student.name)).size,60);
+    const ride=await storyPage.evaluate(()=>{
+      const key=(type,code)=>window.dispatchEvent(new KeyboardEvent(type,{code}));
+      campusDebug.setPosition(-624,48);
+      campusDebug.step(2);
+      key('keydown','KeyR');
+      campusDebug.step(1);
+      const mounted=campusDebug.storyCompanionScooter();
+      key('keydown','KeyW');
+      campusDebug.step(42);
+      key('keyup','KeyW');
+      const moving=campusDebug.storyCompanionScooter(),roommate=campusDebug.storyCompanion();
+      key('keydown','KeyR');
+      campusDebug.step(1);
+      return {mounted,moving,roommate,dismounted:campusDebug.storyCompanionScooter()};
+    });
+    assert.ok(ride.mounted&&ride.moving,'Roommate mounts a scooter outdoors');
+    assert.ok(Math.hypot(ride.mounted[0]-ride.moving[0],ride.mounted[2]-ride.moving[2])>2,'Roommate follows the moving scooter');
+    assert.equal(ride.roommate[0],ride.moving[0]);
+    assert.equal(ride.roommate[2],ride.moving[2]);
+    assert.ok(Math.abs(ride.roommate[1]-ride.moving[1]-.24)<.001);
+    assert.equal(ride.dismounted,null);
+    await storyPage.evaluate(()=>{
+      campusDebug.setPosition(-624,48);
+      campusDebug.aim(Math.atan2(12,-15),-.07);
+      campusDebug.setWeather('clear');
+      campusDebug.step(30);
+    });
+    await storyPage.locator('#place').getByText('Krach Lawn',{exact:true}).waitFor();
+    await storyPage.screenshot({path:'labs/story-krach-crowd.png'});
+    for(const [index,student] of [crowd[0],crowd.at(-1)].entries()){
+      await storyPage.evaluate(({x,z})=>{
+        campusDebug.setPosition(x,z-.30);
+        campusDebug.step(12);
+      },student);
+      const talk=storyPage.getByRole('button',{name:'Talk to '+student.name});
+      await talk.waitFor();
+      if(index===0)await talk.click();
+      else await storyPage.keyboard.press('c');
+      await dialog.getByRole('heading',{name:student.name,exact:true}).waitFor();
+      await dialog.getByText(student.conversation[0],{exact:true}).waitFor();
+      await dialog.getByRole('button',{name:student.conversation[1]}).click();
+      await dialog.getByText(student.conversation[2],{exact:true}).waitFor();
+      if(index===0)await storyPage.screenshot({path:'labs/story-krach-conversation.png'});
+      await dialog.getByRole('button',{name:'See you around'}).click();
+    }
+    await storyPage.evaluate(()=>campusDebug.setPosition(-624,48));
     await storyPage.getByRole('button',{name:'Check in at Krach Lawn'}).click();
     await dialog.getByRole('button',{name:'Meet the BGR group'}).click();
     await dialog.getByRole('button',{name:'Confirm group breakfast'}).click();

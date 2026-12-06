@@ -1,4 +1,4 @@
-// Walk the player's recent path at a fixed distance, including around corners.
+// Follow the player's recent path at a fixed distance, including around corners.
 export function storyCompanion(actor,ground,gap=1.55){
   const model=actor.model;
   let trail=[],walked=0,stride=0;
@@ -10,11 +10,11 @@ export function storyCompanion(actor,ground,gap=1.55){
     model.rotation.y=yaw;
     actor.pose(stride,false);
   }
-  function update(x,z,yaw,dt){
+  function update(x,z,yaw,dt,riding=false){
     const last=trail.at(-1);
     const step=last?Math.hypot(x-last[0],z-last[1]):Infinity;
-    if(step>8){reset(x,z,yaw);return;}
-    if(step>.003){
+    if(step>8)reset(x,z,yaw);
+    else if(step>.003){
       walked+=step;
       trail.push([x,z,walked]);
       while(trail.length>2&&trail[1][2]<=walked-gap)trail.shift();
@@ -26,8 +26,9 @@ export function storyCompanion(actor,ground,gap=1.55){
     const advance=Math.hypot(dx,dz);
     if(advance>.002)model.rotation.y=Math.atan2(dx,dz);
     stride+=advance;
-    model.position.set(px,ground(px,pz),pz);
-    actor.pose(stride,advance>dt*.08);
+    model.position.set(px,ground(px,pz)+(riding?.24:0),pz);
+    if(riding)actor.ride(stride);
+    else actor.pose(stride,advance>dt*.08);
   }
   return {reset,update};
 }
