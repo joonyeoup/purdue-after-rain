@@ -3,6 +3,7 @@ import { landmarkBuilder } from './landmark-builder.js';
 import { person } from './people.js';
 import { dormBoxIds, neighborRoomIds } from './story-chapter-one.js';
 import { storyDormProfile } from './story-dorm-floors.js';
+import { buildStoryDormWing } from './story-dorm-wing.js';
 
 const ownRoom={left:-4.2,right:4.2,front:-5.5,back:1.8};
 const hall={left:-8.1,right:8.1,front:1.8,back:4.75};
@@ -124,9 +125,9 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
     }
     builder.box(1.26,.025,.50,x,.014,z,'#a78152');
   }
-  function sign(text,x,y,z,width,height,colors=['#243440','#ffe4aa']){
+  function sign(text,x,y,z,width,height,colors=['#243440','#ffe4aa'],resolution=384){
     const canvas=document.createElement('canvas');
-    canvas.width=384;canvas.height=96;
+    canvas.width=resolution;canvas.height=resolution/4;
     const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
     const mesh=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map:texture,side:T.DoubleSide}));
     mesh.position.set(x,y,z);
@@ -136,6 +137,7 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
   function writeSign(mesh,text,colors=['#243440','#ffe4aa']){
     const texture=mesh.material.map,canvas=texture.image;
     const ctx=canvas.getContext('2d');
+    ctx.setTransform(canvas.width/384,0,0,canvas.height/96,0,0);
     ctx.fillStyle=colors[0];ctx.fillRect(0,0,384,96);
     ctx.strokeStyle=colors[1];ctx.lineWidth=3;ctx.strokeRect(5,5,374,86);
     ctx.fillStyle=colors[1];ctx.font='700 41px system-ui, sans-serif';
@@ -183,7 +185,6 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
   floor(corridor,0,3.26,16.2,2.92,'#65717a');
   corridor.box(15.94,.023,1.30,0,.021,3.29,'#90866d');
   corridor.box(16.18,.18,.13,0,.073,4.74,'#776c62');
-  for(const x of [-8.1,8.1])corridor.box(.13,.88,2.94,x,.42,3.25,'#9e9183');
   gate(corridor,0,4.65);
   corridor.box(1.28,.73,.14,0,.38,4.72,'#526c6d');
   corridor.box(1.2,.58,.14,floorPanel.x,.32,4.72,'#586d78');
@@ -220,10 +221,13 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
   });
   const hallModel=corridor.finish(dorm+' hall and neighbors');
   for(const scene of neighborScenes)hallModel.add(scene.model,scene.sign);
+  const wing=buildStoryDormWing(interior,material,profile,{hall,sign,writeSign});
+  hallModel.add(wing.model);
   let occupiedNeighbor=neighbors[0];
   function syncNeighborRooms(){
     const sectionIndex=profile.sections.indexOf(currentSection);
     occupiedNeighbor=neighbors[(currentFloor-1+sectionIndex)%neighbors.length];
+    wing.refresh(currentFloor,sectionIndex);
     for(const {room,model,sign:plaque} of neighborScenes){
       const occupied=room===occupiedNeighbor;
       model.visible=occupied;
@@ -299,7 +303,10 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
     const doors=opened();
     const inNeighbor=neighbors.some(room=>doors.has(room.id)&&(hasPassage(x,z,room.x)||
       within(x,z,{left:room.x-1.95,right:room.x+1.95,front:-3.4,back:1.8})));
-    if(!inMain&&!inNeighbor&&!(canTour()&&within(x,z,hall)))return true;
+    const extendedRoom=wing.rooms.find(room=>doors.has(room.id)&&(
+      (Math.abs(x-room.x)<.45&&Math.abs(z-room.z)<.32)||within(x,z,room.bounds)));
+    if(!inMain&&!inNeighbor&&!extendedRoom&&!(canTour()&&within(x,z,wing.ends)))return true;
+    if(extendedRoom&&wing.blockedByFurniture(extendedRoom,x,z))return true;
     if(solids.some(r=>x>=r.left-.17&&x<=r.right+.17&&z>=r.front-.17&&z<=r.back+.17))return true;
     return atHome()&&cartonModels.some(carton=>carton!==held&&Math.abs(carton.model.position.x-x)<.43&&Math.abs(carton.model.position.z-z)<.39);
   }
@@ -327,7 +334,7 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
   function showFloorPicker(){
     dialogTitle.textContent='Choose a floor';
     dialogWhen.textContent=dorm+' · '+floorLabel();
-    dialogLine.textContent=(profile.note??'The floor ranges follow the published building sections.')+' Door numbers are for the game.';
+    dialogLine.textContent=(profile.note??'The floor ranges follow the published building sections.')+' Room counts are estimates, and door numbers are for the game.';
     choices.classList.add('story-floor-options');
     choices.replaceChildren();
     for(const section of profile.sections){
@@ -341,15 +348,17 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
         const heading=document.createElement('span'),roomNumbers=document.createElement('small');
         heading.textContent='Floor '+floor;
         roomNumbers.textContent=numbers.join(' / ');
+        heading.textContent+=' · '+(wing.rooms.length+neighbors.length)+' neighbor doors';
         option.append(heading,roomNumbers);
         option.setAttribute('aria-label',section.name+' · Floor '+floor+' · Rooms '+numbers.join(' and '));
         if(section===currentSection&&floor===currentFloor)option.setAttribute('aria-current','true');
         option.onclick=()=>{
           currentSection=section;currentFloor=floor;
           nearRoom=null;
+          player.x=floorPanel.x;player.z=3.82;
           syncNeighborRooms();
           dialog.close();
-          say(floorLabel()+(atHome()?' · Your room is on this floor.':' · One occupied room and one vacant room to explore.'));
+          say(floorLabel()+(atHome()?' · Your room is on this floor.':' · Explore the occupied and vacant rooms on this floor.'));
           updateHud();
         };
         group.append(option);
@@ -384,6 +393,11 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
         return {type:'open-room',label:(room===occupiedNeighbor?'Knock on room ':'Open vacant room ')+doorNumber(room),room};
       }
     }
+    for(const room of wing.rooms){
+      if(distance(player,room)<1.34&&!doors.has(room.id)){
+        return {type:'open-wing-room',label:(room.occupied?'Knock on room ':'Open vacant room ')+wing.number(room,currentFloor),room};
+      }
+    }
     return null;
   }
   function interact(){
@@ -407,6 +421,10 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
       case 'open-room':
         opened().add(current.room.id);
         say(current.room===occupiedNeighbor?current.room.resident+': Come in!':'Room '+doorNumber(current.room)+' is vacant. Go on in.');
+        break;
+      case 'open-wing-room':
+        opened().add(current.room.id);
+        say(current.room.occupied?'Come in!':'The room is vacant. Go on in.');
         break;
       case 'exit':leave();break;
     }
@@ -458,6 +476,10 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
     if(!paused)move(dt,strafe,forward);
     noticeLeft=Math.max(0,noticeLeft-dt);
     hallModel.visible=canTour();
+    const doors=opened();
+    const visibleRoom=wing.rooms.find(room=>doors.has(room.id)&&
+      Math.abs(player.x-room.x)<2.1&&Math.abs(player.z-room.z)<6);
+    wing.showRoom(visibleRoom);
     const home=atHome();
     roomModel.visible=home;hallWall.visible=!home;
     for(const actor of roommateActors)actor.model.visible=home;
@@ -470,8 +492,10 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
       camera.top=height/2;camera.bottom=-camera.top;
       camera.updateProjectionMatrix();
     }
-    const follow=canTour()?(Math.abs(player.x)>3.1?.75:.28):0;
-    const targetZ=player.z>1.65?2.75:Math.abs(player.x)>4.15?-.60:-1.96;
+    const extended=Math.abs(player.x)>hall.right-.45;
+    const follow=canTour()?T.MathUtils.lerp(Math.abs(player.x)>3.1?.75:.28,1,
+      T.MathUtils.smoothstep(Math.abs(player.x),5.8,9.2)):0;
+    const targetZ=extended?player.z:player.z>1.65?2.75:Math.abs(player.x)>4.15?-.60:-1.96;
     const smooth=1-Math.exp(-dt*7);
     target.x=T.MathUtils.lerp(target.x,player.x*follow,smooth);
     target.z=T.MathUtils.lerp(target.z,targetZ,smooth);
@@ -483,5 +507,6 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
   return {enter,exit,interact,draw,entrance,get active(){return active;},
     snapshot:()=>({x:player.x,z:player.z,held:held?.id??null,action:action?.type??null,opened:[...opened()],
       floor:currentFloor,section:currentSection.name,neighbors:neighbors.map(room=>({number:doorNumber(room),occupied:room===occupiedNeighbor})),
+      wingRooms:wing.rooms.map(room=>({number:wing.number(room,currentFloor),occupied:room.occupied})),
       roommates:roommates.map(resident=>resident.name),beds:profile.beds})};
 }

@@ -800,7 +800,16 @@ try{
     console.log('Dorm GPU-synced benchmark',dormRender);
     assert.ok(dormRender.error===0&&dormRender.calls<45&&dormRender.triangles<10000);
     await storyPage.screenshot({path:'labs/story-dorm-tour.png'});
-    await walk([6.13,2.80],[0,2.80],[0,4.06]);
+    const wingRooms=await storyPage.evaluate(()=>campusDebug.storyDorm().wingRooms);
+    assert.equal(wingRooms.length,26);
+    assert.equal(wingRooms.filter(room=>room.occupied).length,13);
+    assert.equal(new Set(wingRooms.map(room=>room.number)).size,26);
+    await walk([6.13,2.80],[-9.93,2.80]);
+    await action.getByText('Open vacant room 320').click();
+    await walk([-9.93,1.04]);
+    assert.equal(await progress.textContent(),'2 / 2 rooms visited');
+    await storyPage.screenshot({path:'labs/story-dorm-expanded-wing.png'});
+    await walk([-9.93,2.80],[0,2.80],[0,4.06]);
     await action.getByText('Go outside').click();
     const entrance=storyPage.getByRole('button',{name:'Enter your dorm'});
     await entrance.waitFor();
