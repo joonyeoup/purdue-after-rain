@@ -1,8 +1,10 @@
+import * as T from 'three';
 import { landmarkBuilder } from './landmark-builder.js';
 import { person } from './people.js';
 import { estimatedDormDoors } from './story-dorm-floors.js';
+import { roomNeighbor } from './story-dorm-neighbors.js';
 
-export function buildStoryDormWing(scene,material,profile,{hall,sign,writeSign}){
+export function buildStoryDormWing(scene,material,profile,{dorm,hall,sign,writeSign}){
   const [width,depth]=profile.roomSize;
   const pitch=width+.14;
   const count=estimatedDormDoors(profile)-3; // The center already has the player's room and two neighbors.
@@ -47,6 +49,11 @@ export function buildStoryDormWing(scene,material,profile,{hall,sign,writeSign})
     structure.box(.13,.88,hall.back-hall.front,x,.42,3.25,'#9e9183');
   }
   const model=structure.finish('Dorm wing hall and room shells');
+  const lockedDoors=new T.InstancedMesh(new T.BoxGeometry(1.15,.87,.11),
+    new T.MeshLambertMaterial({color:'#65504b'}),rooms.length);
+  lockedDoors.count=0;
+  model.add(lockedDoors);
+  const doorMatrix=new T.Matrix4();
   for(const room of rooms){
     room.plaque=sign('',room.x,.83,room.z,.90,.24,undefined,128);
     model.add(room.plaque);
@@ -74,15 +81,41 @@ export function buildStoryDormWing(scene,material,profile,{hall,sign,writeSign})
     refresh(floor,sectionIndex){
       for(const [index,room] of rooms.entries()){
         room.occupied=(index+floor+sectionIndex)%2===0;
-        writeSign(room.plaque,number(room,floor),room.occupied?['#294743','#e3e7bc']:['#54463a','#fff0d8']);
+        room.locked=false;
       }
+      const vacancies=rooms.filter(room=>!room.occupied);
+      const newlyOccupied=Math.round(vacancies.length*3/4);
+      const newlyLocked=Math.round(newlyOccupied*3/4);
+      const offset=(floor+sectionIndex*3)%vacancies.length;
+      for(let index=0;index<newlyOccupied;index++){
+        const room=vacancies[(offset+index)%vacancies.length];
+        room.occupied=true;
+        room.locked=Math.floor((index+1)*newlyLocked/newlyOccupied)>Math.floor(index*newlyLocked/newlyOccupied);
+      }
+
+      let count=0,talkable=0;
+      for(const room of rooms){
+        room.neighbor=room.occupied&&!room.locked?roomNeighbor(talkable++,floor,sectionIndex,dorm):null;
+        if(room.locked){
+          lockedDoors.setMatrixAt(count++,doorMatrix.makeTranslation(room.x,.435,room.z));
+        }
+        const colors=room.locked?['#61383a','#ffe5e1']:room.occupied?['#294743','#e3e7bc']:['#54463a','#fff0d8'];
+        writeSign(room.plaque,number(room,floor)+(room.locked?' · CLOSED':''),colors);
+      }
+      lockedDoors.count=count;
+      lockedDoors.instanceMatrix.needsUpdate=true;
+      lockedDoors.computeBoundingSphere();
     },
     showRoom(room){
       details.visible=Boolean(room);
       if(!room)return;
       details.position.set(room.x,0,room.z);
       details.rotation.y=room.south?Math.PI:0;
-      resident.model.visible=room.occupied;
+      resident.model.visible=!!room.neighbor;
+    },
+    nearResident(room,x,z){
+      const direction=room.south?-1:1;
+      return Math.hypot(x-room.x-.52*direction,z-room.z+depth*.55*direction)<1.65;
     },
     blockedByFurniture(room,x,z){
       const direction=room.south?-1:1;

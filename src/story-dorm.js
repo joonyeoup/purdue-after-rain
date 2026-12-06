@@ -57,7 +57,7 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
     if(!openedByFloor.has(key))openedByFloor.set(key,new Set());
     return openedByFloor.get(key);
   }
-  let active=false,held=null,walk=0,notice='',noticeLeft=0,action=null,nearRoom=null;
+  let active=false,held=null,walk=0,notice='',noticeLeft=0,action=null,nearRoom=null,furnishedWingRoom=null;
 
   const panel=document.getElementById('story-dorm-panel');
   const entrance=document.getElementById('story-dorm-entrance');
@@ -221,7 +221,7 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
   });
   const hallModel=corridor.finish(dorm+' hall and neighbors');
   for(const scene of neighborScenes)hallModel.add(scene.model,scene.sign);
-  const wing=buildStoryDormWing(interior,material,profile,{hall,sign,writeSign});
+  const wing=buildStoryDormWing(interior,material,profile,{dorm,hall,sign,writeSign});
   hallModel.add(wing.model);
   let occupiedNeighbor=neighbors[0];
   function syncNeighborRooms(){
@@ -303,7 +303,7 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
     const doors=opened();
     const inNeighbor=neighbors.some(room=>doors.has(room.id)&&(hasPassage(x,z,room.x)||
       within(x,z,{left:room.x-1.95,right:room.x+1.95,front:-3.4,back:1.8})));
-    const extendedRoom=wing.rooms.find(room=>doors.has(room.id)&&(
+    const extendedRoom=wing.rooms.find(room=>!room.locked&&doors.has(room.id)&&(
       (Math.abs(x-room.x)<.45&&Math.abs(z-room.z)<.32)||within(x,z,room.bounds)));
     if(!inMain&&!inNeighbor&&!extendedRoom&&!(canTour()&&within(x,z,wing.ends)))return true;
     if(extendedRoom&&wing.blockedByFurniture(extendedRoom,x,z))return true;
@@ -373,6 +373,28 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
     clear();
     open(dialog);
   }
+  function showNeighbor(room){
+    const {name,title,line,question,reply}=room.neighbor;
+    dialogTitle.textContent=name;
+    dialogWhen.textContent=title+' · Room '+wing.number(room,currentFloor);
+    dialogLine.textContent=line;
+    choices.classList.remove('story-floor-options');
+    const followUp=document.createElement('button'),leaveChat=document.createElement('button');
+    followUp.type=leaveChat.type='button';
+    followUp.className='primary';
+    followUp.textContent=question;
+    leaveChat.textContent='Say goodbye';
+    followUp.onclick=()=>{
+      dialogLine.textContent=reply;
+      leaveChat.focus();
+      followUp.remove();
+    };
+    leaveChat.onclick=()=>dialog.close();
+    choices.replaceChildren(followUp,leaveChat);
+    clear();
+    open(dialog);
+  }
+
   function findAction(){
     if(held)return distance(player,bay)<1.55?{type:'store',label:'Set down '+held.title.toLowerCase()}:null;
     if(!clearBoxes()){
@@ -393,9 +415,16 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
         return {type:'open-room',label:(room===occupiedNeighbor?'Knock on room ':'Open vacant room ')+doorNumber(room),room};
       }
     }
-    for(const room of wing.rooms){
-      if(distance(player,room)<1.34&&!doors.has(room.id)){
-        return {type:'open-wing-room',label:(room.occupied?'Knock on room ':'Open vacant room ')+wing.number(room,currentFloor),room};
+    const insideWingRoom=wing.rooms.find(room=>!room.locked&&doors.has(room.id)&&within(player.x,player.z,room.bounds));
+    if(insideWingRoom?.neighbor&&wing.nearResident(insideWingRoom,player.x,player.z)){
+      return {type:'talk-to-neighbor',label:'Talk to '+insideWingRoom.neighbor.name,room:insideWingRoom};
+    }
+    if(within(player.x,player.z,wing.ends,0)){
+      for(const room of wing.rooms){
+        if(distance(player,room)>=1.34||doors.has(room.id))continue;
+        const number=wing.number(room,currentFloor);
+        if(room.locked)return {type:'closed-wing-room',label:'Check closed door '+number,room};
+        return {type:'open-wing-room',label:(room.occupied?'Knock on room ':'Open vacant room ')+number,room};
       }
     }
     return null;
@@ -422,10 +451,14 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
         opened().add(current.room.id);
         say(current.room===occupiedNeighbor?current.room.resident+': Come in!':'Room '+doorNumber(current.room)+' is vacant. Go on in.');
         break;
+      case 'closed-wing-room':
+        say('Room '+wing.number(current.room,currentFloor)+' is closed.');
+        break;
       case 'open-wing-room':
         opened().add(current.room.id);
-        say(current.room.occupied?'Come in!':'The room is vacant. Go on in.');
+        say(current.room.neighbor?current.room.neighbor.name+': Come in!':'The room is vacant. Go on in.');
         break;
+      case 'talk-to-neighbor':showNeighbor(current.room);break;
       case 'exit':leave();break;
     }
     if(active)updateHud();
@@ -477,9 +510,21 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
     noticeLeft=Math.max(0,noticeLeft-dt);
     hallModel.visible=canTour();
     const doors=opened();
-    const visibleRoom=wing.rooms.find(room=>doors.has(room.id)&&
-      Math.abs(player.x-room.x)<2.1&&Math.abs(player.z-room.z)<6);
-    wing.showRoom(visibleRoom);
+    furnishedWingRoom=null;
+    let nearest=6;
+    for(const room of wing.rooms){
+      if(room.locked||!doors.has(room.id)||Math.abs(player.x-room.x)>2.1)continue;
+      if(within(player.x,player.z,room.bounds,0)){
+        furnishedWingRoom=room;
+        break;
+      }
+      const d=distance(player,room);
+      if(d<nearest){
+        nearest=d;
+        furnishedWingRoom=room;
+      }
+    }
+    wing.showRoom(furnishedWingRoom);
     const home=atHome();
     roomModel.visible=home;hallWall.visible=!home;
     for(const actor of roommateActors)actor.model.visible=home;
@@ -506,7 +551,9 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
   button.addEventListener('click',interact);
   return {enter,exit,interact,draw,entrance,get active(){return active;},
     snapshot:()=>({x:player.x,z:player.z,held:held?.id??null,action:action?.type??null,opened:[...opened()],
+      furnished:furnishedWingRoom?wing.number(furnishedWingRoom,currentFloor):null,
       floor:currentFloor,section:currentSection.name,neighbors:neighbors.map(room=>({number:doorNumber(room),occupied:room===occupiedNeighbor})),
-      wingRooms:wing.rooms.map(room=>({number:wing.number(room,currentFloor),occupied:room.occupied})),
+      wingRooms:wing.rooms.map(room=>({number:wing.number(room,currentFloor),occupied:room.occupied,
+        locked:room.locked,story:room.neighbor?.title??null})),
       roommates:roommates.map(resident=>resident.name),beds:profile.beds})};
 }

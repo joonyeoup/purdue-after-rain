@@ -802,14 +802,46 @@ try{
     await storyPage.screenshot({path:'labs/story-dorm-tour.png'});
     const wingRooms=await storyPage.evaluate(()=>campusDebug.storyDorm().wingRooms);
     assert.equal(wingRooms.length,26);
-    assert.equal(wingRooms.filter(room=>room.occupied).length,13);
+    assert.equal(wingRooms.filter(room=>room.occupied).length,23);
+    assert.equal(wingRooms.filter(room=>room.locked).length,8);
+    const neighborStories=wingRooms.filter(room=>room.occupied&&!room.locked).map(room=>room.story);
+    assert.equal(neighborStories.length,15);
+    assert.equal(new Set(neighborStories).size,15);
+    assert.ok(neighborStories.every(Boolean));
+    assert.ok(wingRooms.filter(room=>room.locked).every(room=>room.occupied&&!room.story));
     assert.equal(new Set(wingRooms.map(room=>room.number)).size,26);
     await walk([6.13,2.80],[-9.93,2.80]);
     await action.getByText('Open vacant room 320').click();
     await walk([-9.93,1.04]);
     assert.equal(await progress.textContent(),'2 / 2 rooms visited');
     await storyPage.screenshot({path:'labs/story-dorm-expanded-wing.png'});
-    await walk([-9.93,2.80],[0,2.80],[0,4.06]);
+    await walk([-9.93,2.80],[-17.23,2.80]);
+    await action.getByText('Check closed door 328').click();
+    await panel.getByText('Room 328 is closed.',{exact:true}).waitFor();
+    const closedRoom=await storyPage.evaluate(()=>{
+      window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}));
+      campusDebug.advance(.55);
+      window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}));
+      return campusDebug.storyDorm();
+    });
+    assert.ok(closedRoom.z>=2&&!closedRoom.opened.includes('wing-8'));
+    const lines=[];
+    for(const [x,number] of [[-9.93,'321'],[9.93,'323']]){
+      await walk([x,2.80],[x,3.82]);
+      await action.getByText('Knock on room '+number).click();
+      await walk([x,6.72]);
+      assert.equal(await storyPage.evaluate(()=>campusDebug.storyDorm().furnished),number);
+      await action.getByText(/Talk to /).click();
+      const line=dialog.locator('#story-scene-line');
+      lines.push(await line.textContent());
+      await dialog.locator('#story-scene-choices button.primary').click();
+      assert.notEqual(await line.textContent(),lines.at(-1));
+      if(number==='321')await storyPage.screenshot({path:'labs/story-dorm-neighbor-chat.png'});
+      await dialog.getByRole('button',{name:'Say goodbye'}).click();
+      await walk([x,2.80]);
+    }
+    assert.notEqual(lines[0],lines[1]);
+    await walk([0,2.80],[0,4.06]);
     await action.getByText('Go outside').click();
     const entrance=storyPage.getByRole('button',{name:'Enter your dorm'});
     await entrance.waitFor();
