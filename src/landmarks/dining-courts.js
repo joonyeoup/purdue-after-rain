@@ -43,7 +43,7 @@ export const diningCourtLandmarks = [
     -494.9,
     -388.0,
     [-532.0, -356.0, 0.08],
-    '1100 W. Stadium Ave.',
+    '1122 W. Stadium Ave.',
     [-520.0, -365.0],
     [-495.0, -380.0],
   ],

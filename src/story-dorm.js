@@ -10,10 +10,18 @@ const hall={left:-8.1,right:8.1,front:1.8,back:4.75};
 const neighbors=[
   {id:neighborRoomIds[0],x:-6.15,accent:'#4b8485',title:'The music room',
     resident:'Jordan',jacket:'#526b9a',skin:'#b57b59',style:11,
-    details:'A guitar case leans against the desk. Someone has taped a flyer for an open mic to the wall.'},
+    details:'A guitar case leans against the desk. Someone has taped a flyer for an open mic to the wall.',
+    topics:[
+      ['Ask about the guitar','My brother gave me that guitar case before I left. I’m practicing three songs for the open mic. One of them is almost ready.'],
+      ['Ask how move-in is going','The person across the hall helped me get my amp upstairs. I promised I’d help them find a practice room after lunch.'],
+    ]},
   {id:neighborRoomIds[1],x:6.15,accent:'#885d84',title:'The game room',
     resident:'Casey',jacket:'#937043',skin:'#795540',style:18,
-    details:'There’s a controller on the rug and a whiteboard already covered with Mario Kart scores.'},
+    details:'There’s a controller on the rug and a whiteboard already covered with Mario Kart scores.',
+    topics:[
+      ['Ask about the scoreboard','The Mario Kart scores are from my last night at home. My little sister still texts me to ask if I’ve beaten her time.'],
+      ['Ask how move-in is going','I unpacked the controllers before the sheets. It got people to stop by, but now I need to make the bed.'],
+    ]},
 ];
 const boxSpecs=[
   {id:dormBoxIds[0],title:'Books',x:-1.23,z:-.54,color:'#c8a66f',tape:'#867158'},
@@ -331,6 +339,13 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
       };
       choices.append(option);
     }
+    if(moveIn.progress().lunch===null){
+      const talk=document.createElement('button');
+      talk.type='button';
+      talk.textContent='Talk to '+roommate.name;
+      talk.onclick=()=>moveIn.introduce();
+      choices.append(talk);
+    }
     clear();
     open(dialog);
   }
@@ -398,6 +413,33 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
     open(dialog);
   }
 
+  function showTourNeighbor(room){
+    dialogTitle.textContent=room.resident;
+    dialogWhen.textContent=room.title+' · Room '+doorNumber(room);
+    dialogLine.textContent='Hey, welcome to the floor. '+room.details;
+    choices.classList.remove('story-floor-options');
+    choices.replaceChildren();
+    function topic(label,reply,saveTip=false){
+      const option=document.createElement('button');
+      option.type='button';
+      option.textContent=label;
+      option.onclick=()=>{
+        dialogLine.textContent=reply;
+        if(saveTip)moveIn.rememberFordTip();
+      };
+      choices.append(option);
+    }
+    for(const [label,reply] of room.topics)topic(label,reply);
+    topic('Ask where to get lunch','Try Ford Dining Court on West Stadium Avenue, near Cary Quad. I’d ask your roommate if they want to meet you there.',true);
+    const goodbye=document.createElement('button');
+    goodbye.type='button';
+    goodbye.textContent='Say goodbye';
+    goodbye.onclick=()=>dialog.close();
+    choices.append(goodbye);
+    clear();
+    open(dialog);
+  }
+
   function findAction(){
     if(held)return distance(player,bay)<1.55?{type:'store',label:'Set down '+held.title.toLowerCase()}:null;
     if(!clearBoxes()){
@@ -409,6 +451,9 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
       }
       return nearest?{type:'pickup',label:'Pick up '+nearest.title.toLowerCase(),carton:nearest}:null;
     }
+    if(atHome()&&moveIn.progress().lunch===null&&distance(player,roommateActors[0].model.position)<1.60){
+      return {type:'talk-to-roommate',label:'Talk to '+roommate.name};
+    }
     if(!hallIsOpen())return distance(player,roomDoor)<1.38?{type:'decide',label:'Talk about exploring the hall'}:null;
     if(distance(player,lobbyDoor)<1.02)return {type:'exit',label:'Go outside'};
     if(distance(player,floorPanel)<1.15)return {type:'floor',label:'Choose a floor'};
@@ -417,6 +462,9 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
       if(player.z>2&&distance(player,{x:room.x,z:roomDoor.z})<1.38&&!doors.has(room.id)){
         return {type:'open-room',label:(room===occupiedNeighbor?'Knock on room ':'Open vacant room ')+doorNumber(room),room};
       }
+    }
+    if(nearRoom&&nearRoom===occupiedNeighbor){
+      return {type:'talk-to-tour-neighbor',label:'Talk to '+nearRoom.resident,room:nearRoom};
     }
     const insideWingRoom=wing.rooms.find(room=>!room.locked&&doors.has(room.id)&&within(player.x,player.z,room.bounds));
     if(insideWingRoom?.neighbor&&wing.nearResident(insideWingRoom,player.x,player.z)){
@@ -462,6 +510,8 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
         say(current.room.neighbor?current.room.neighbor.name+': Come in!':'The room is vacant. Go on in.');
         break;
       case 'talk-to-neighbor':showNeighbor(current.room);break;
+      case 'talk-to-tour-neighbor':showTourNeighbor(current.room);break;
+      case 'talk-to-roommate':moveIn.introduce();break;
       case 'exit':leave();break;
     }
     if(active)updateHud();

@@ -128,6 +128,9 @@ export function readStory(storage){
       if(save.firstWeek&&Object.hasOwn(save.firstWeek,'intro')&&!Object.hasOwn(save.firstWeek,'boxes')){
         save.firstWeek=newFirstWeek();
       }
+      if(save.firstWeek&&typeof save.firstWeek==='object'&&!Array.isArray(save.firstWeek)){
+        save.firstWeek={...newFirstWeek(),...save.firstWeek};
+      }
       if(!validFirstWeek(save.firstWeek)||!dormsFor(save.gender).includes(save.dorm)||save.graduated)return null;
     }
     const affiliation=save.affiliation??(save.rush?.status==='joined'?save.rush.house:undefined);

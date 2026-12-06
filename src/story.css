@@ -67,6 +67,7 @@ body:has(#story-scene[open]) :is(header,footer,#hud){visibility:hidden}
 #story-scene .story-note{margin:.35rem 0;color:var(--gold)}
 #story-scene-line{max-width:none;margin:.7rem 0 1rem;line-height:1.55}
 #story-scene-choices button{min-height:42px}
+#story-scene .roommate-hometown{width:100%;grid-template-columns:1fr;gap:8px;margin:0}
 @media(max-width:680px){
   #story-scene{inset:auto 0 max(12px,env(safe-area-inset-bottom));margin:auto}
   #story-scene-choices button{width:100%;min-height:44px}

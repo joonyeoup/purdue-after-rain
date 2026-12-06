@@ -26,7 +26,7 @@ import { precipitation } from './precipitation.js';
 import { snowballContact, snowballs } from './snowballs.js';
 import { onlineCampus } from './online.js';
 import { peteEncounter, peteSound } from './pete.js';
-import { jacketColors, students, campusBuses } from './people.js';
+import { jacketColors, students, campusBuses, person } from './people.js';
 import { createCharacterCustomizer, customPerson, legacyCoatIndex, loadProfile, saveProfile } from './character-customizer.js';
 import { campusMap, corridorShops } from './map.js';
 import { distanceLabel, navigation } from './navigation.js';
@@ -1816,7 +1816,10 @@ async function boot(){
     }
   }
   function hud(){
-    if(import.meta.env?.STORY!==false&&storyDorm)storyDorm.entrance.hidden=!nearStoryDorm();
+    if(import.meta.env?.STORY!==false&&storyDorm){
+      storyDorm.entrance.hidden=!nearStoryDorm();
+      updateStoryLunch();
+    }
     const nearest=poi.reduce((best,p)=>{
       const d=Math.hypot(p.x-position.x,p.z-position.z);
       return d<best.d?{p,d}:best;
@@ -1976,7 +1979,7 @@ async function boot(){
       if(bellTowerCurse&&pete.phase==='quiet')bellTowerCurse=false;
     }
   }
-  let drawLecture,makeLectureRoom,storyDorm,nearStoryDorm;
+  let drawLecture,makeLectureRoom,storyDorm,nearStoryDorm,updateStoryLunch;
   function enterStoryDorm(fromOutside=false){
     document.exitPointerLock?.();
     clear();resetEmotes();
@@ -2075,8 +2078,8 @@ async function boot(){
   }
   let story=null;
   if(import.meta.env?.STORY!==false){
-    const [{campusStory},{lectureRoom},{createStoryDorm}]=await Promise.all([
-      import('./story-ui.js'),import('./lecture-room.js'),import('./story-dorm.js'),
+    const [{campusStory},{lectureRoom},{createStoryDorm},{fordDining}]=await Promise.all([
+      import('./story-ui.js'),import('./lecture-room.js'),import('./story-dorm.js'),import('./story-chapter-one.js'),
     ]);
     makeLectureRoom=lectureRoom;
     const storyPlaces=new Map(poi.map(place=>[place.name,place]));
@@ -2084,9 +2087,42 @@ async function boot(){
       name:'Meredith South',x:-796.8,z:333.7,arrival:[-796.8,352,-.04],approach:[-796.8,352],
     });
     const storyTargets=new Map();
+    const lunchButton=$('#story-lunch-meet');
+    const lunchPlace=storyPlaces.get(fordDining);
+    let lunchActor=null;
+    function clearLunchActor(){
+      lunchActor?.model.removeFromParent();
+      lunchActor?.dispose();
+      lunchActor=null;
+    }
+    updateStoryLunch=()=>{
+      const roommate=story.lunchRoommate;
+      const [x,z]=lunchPlace.approach;
+      const meeting=roommate&&!indoors&&playing&&distanceTo([x,z])<20;
+      lunchButton.hidden=!meeting||!story.canMeetAtFord();
+      if(!meeting){
+        if(lunchActor)lunchActor.model.visible=false;
+        return;
+      }
+      if(!lunchActor){
+        lunchActor=person(roommate.jacket,roommate.skin,roommate.style);
+        lunchActor.model.position.set(x,world.ground(x,z),z);
+        lunchActor.pose(0,false);
+        scene.add(lunchActor.model);
+      }
+      lunchActor.model.visible=true;
+      lunchActor.model.rotation.y=Math.atan2(position.x-x,position.z-z);
+      lunchButton.textContent='Meet '+roommate.name+' at Ford';
+    };
+    lunchButton.onclick=()=>{
+      if(story.meetAtFord())lunchButton.hidden=true;
+    };
     story=campusStory({
       open,
+      isInDorm:()=>Boolean(storyDorm?.active),
       start(dorm,major,roommates,moveIn){
+        clearLunchActor();
+        lunchButton.hidden=true;
         onlineSetting.checked=false;onlineSetting.disabled=true;online.setEnabled(false);
         selectedMajor=majorById(major);settingsMajor.disabled=true;syncMajor();
         start();
@@ -2101,6 +2137,7 @@ async function boot(){
             storyDorm.exit();
             scene.add(avatar.model);
             travel(place);
+            story.onDormExit();
           }});
           storyDorm.entrance.addEventListener('click',()=>{if(nearStoryDorm())enterStoryDorm(true);});
           enterStoryDorm();

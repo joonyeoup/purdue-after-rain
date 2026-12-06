@@ -3,6 +3,9 @@ import { storyDormProfile } from './story-dorm-floors.js';
 export const housingSource='https://www.housing.purdue.edu/my-housing/options/residence-halls/index.html';
 export const dormBoxIds=['books','bedding','supplies'];
 export const neighborRoomIds=['312','314'];
+export const fordDining='Ford Dining Court';
+export const fordMeals=['Brick-oven pizza','Stir-fry','Salad bar'];
+export const reasonsForPurdue=['The program','A fresh start','The campus'];
 
 const sharedDorms=['Earhart Hall','Shreve Hall'];
 const genderedDorms={
@@ -17,11 +20,11 @@ export function dormsFor(gender){
 
 const roommates={
   Man:[
-    {name:'Eli',major:'Computer Science',jacket:'#345c78',skin:'#b98a68',style:6},
+    {name:'Eli',major:'Business',jacket:'#345c78',skin:'#b98a68',style:6},
     {name:'Noah',major:'Civil Engineering',jacket:'#bd754a',skin:'#795039',style:3},
   ],
   Woman:[
-    {name:'Maya',major:'Industrial Engineering',jacket:'#774667',skin:'#996746',style:14},
+    {name:'Maya',major:'Nursing',jacket:'#774667',skin:'#996746',style:14},
     {name:'Riley',major:'Psychological Sciences',jacket:'#3d7e71',skin:'#bb825c',style:9},
   ],
 };
@@ -32,7 +35,7 @@ export function roommatesFor(gender,dorm){
 }
 
 export function newFirstWeek(){
-  return {boxes:[],hallChoice:null,visited:[]};
+  return {boxes:[],hallChoice:null,visited:[],roommateIntro:null,fordTip:false,lunch:null};
 }
 
 function validIds(list,allowed){
@@ -40,18 +43,25 @@ function validIds(list,allowed){
 }
 
 export function validFirstWeek(week){
+  const intro=week?.roommateIntro;
   return !!week&&validIds(week.boxes,dormBoxIds)&&validIds(week.visited,neighborRoomIds)&&
     [null,'explore','stay'].includes(week.hallChoice)&&
     (week.hallChoice===null||week.boxes.length===dormBoxIds.length)&&
-    (!week.visited.length||week.hallChoice==='explore');
+    (!week.visited.length||week.hallChoice==='explore')&&typeof week.fordTip==='boolean'&&
+    (intro===null||(
+      typeof intro.hometown==='string'&&intro.hometown.length<=48&&
+      reasonsForPurdue.includes(intro.reason)&&week.boxes.length===dormBoxIds.length
+    ))&&(week.lunch===null||(
+      !!intro&&week.hallChoice!==null&&(week.lunch==='accepted'||fordMeals.includes(week.lunch))
+    ));
 }
 
 export function chapterOneBeat(story){
   const week=story.firstWeek;
   if(!week)return null;
+  if(week.lunch==='accepted')return {label:'Get lunch at Ford Dining Court',place:fordDining,kind:'lunch'};
   const label=week.boxes.length<dormBoxIds.length?'Move the boxes':
-    week.visited.length===neighborRoomIds.length?'Move-in preview complete':
-      week.hallChoice==='explore'?'Check out the neighbors’ rooms':
-        week.hallChoice==='stay'?'Explore the hall when ready':'Decide whether to explore the hall';
+    week.lunch===null?(week.roommateIntro?'Talk to your roommate about lunch':'Get to know your roommate'):
+      week.visited.length===neighborRoomIds.length?'First day complete':'Check out the neighbors’ rooms';
   return {label,place:story.dorm,kind:'move-in'};
 }
