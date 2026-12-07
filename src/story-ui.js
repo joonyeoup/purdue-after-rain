@@ -15,6 +15,8 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   const fields=profile.elements, launch=get('start'), hint=get('hint');
   let save=readStory(localStorage), story=null, schedule=null, next=null, feedback='', saved=true, roommates=[];
 
+  let chrisGreeted=false;
+
   function persist(){
     try{
       localStorage.setItem(storyKey,JSON.stringify(story));
@@ -39,6 +41,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   }
   function begin(record){
     story=record;
+    chrisGreeted=false;
     schedule=curriculum(story.major);
     persist();
     setup.close();
@@ -78,13 +81,25 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
     showScene(roommates[0].name,roommates[0].major+' · '+where,line,options);
   }
 
+  function awaitingBgrIntroduction(){
+    const week=story?.firstWeek;
+    return week?.bgr==='bgr'&&!week.bgrDone;
+  }
+
+  function introduceKylie(){
+    showScene(bgrGroupmate.name,'Boiler Gold Rush · '+krachLawn,
+      'Hey! It’s Chris from '+story.dorm+'. Kylie, this is '+story.name+' from my dorm. She’s leading our BGR group. I’ll let her tell you about breakfast.',[
+        storyButton('Say hi to Kylie',bookBgrBreakfast,true),
+      ]);
+    chrisGreeted=scene.open;
+  }
+
   function talkToBgrStudent({name,conversation,role}){
-    const week=story.firstWeek;
+    if((role==='leader'||role==='groupmate')&&awaitingBgrIntroduction()){
+      introduceKylie();
+      return;
+    }
     if(role==='leader'){
-      if(week.bgr==='bgr'&&!week.bgrDone){
-        bookBgrBreakfast();
-        return;
-      }
       const event=objective(story,schedule);
       if(event?.leader&&attendOrientation(event))return;
       showScene(name,'Boiler Gold Rush · '+krachLawn,'Look for the unicorn again whenever it’s time to meet up.',
@@ -230,8 +245,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
     });
     clearRoute();
     showScene(bgrLeader.name,'Boiler Gold Rush · '+krachLawn,
-      'You found the unicorn! I’ve put you down for breakfast at Ford tomorrow. This is Chris, one of your groupmates. You two live in '+story.dorm+'.',[
-        storyButton('Say hi to Chris',()=>meetChris(krachLawn)),
+      'Nice to meet you, '+story.name+'! I’ve put you down for breakfast at Ford tomorrow.',[
         storyButton('Open journal',()=>{scene.close();show();},true),
       ]);
   }
@@ -545,7 +559,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
             story.firstWeek.fordTip?'Your neighbor’s tip: Ford is on West Stadium Avenue, near Cary Quad. Follow the walking directions.':
               'Follow the walking directions to Ford with '+roommates[0].name+'.';
       }else if(bgr){
-        note='Find Kylie on Krach Lawn. Look for the unicorn sign above the crowd, then talk to her to reserve breakfast.';
+        note='Find Kylie on Krach Lawn. Look for the unicorn sign above the crowd. Chris will introduce you to Kylie so she can reserve breakfast.';
       }else if(wantsNap){
         note=inDorm?'Head to your own room and rest by the bed.':'Return to your dorm to take a nap.';
       }else if(next.kind==='plan'){
@@ -664,6 +678,8 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   get('warp').onclick=()=>{if(next){travel(next.place);journal.close();}};
   return {
     talkToBgrStudent,
+    introduceKylie,
+    get needsChrisGreeting(){return !chrisGreeted&&awaitingBgrIntroduction();},
     get showBgrCrowd(){return fordMeals.includes(story?.firstWeek?.lunch);},
     get showBgrTeam(){return story?.firstWeek?.bgr==='bgr'||Boolean(story?.firstWeek?.nextMorning);},
     get outingRoommate(){return roommateIsFollowing(story?.firstWeek)?roommates[0]:null;},

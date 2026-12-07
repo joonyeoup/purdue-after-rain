@@ -994,15 +994,6 @@ try{
     const team=await storyPage.evaluate(()=>campusDebug.storyBgrTeam());
     assert.deepEqual(team.map(member=>member.name),['Kylie','Chris']);
     await storyPage.screenshot({path:'labs/story-krach-unicorn.png'});
-    await storyPage.evaluate(({x,z})=>{
-      campusDebug.setPosition(x+.15,z-.75);
-      campusDebug.step(12);
-    },team[1]);
-    await storyPage.getByRole('button',{name:'Talk to Chris'}).click();
-    await dialog.getByRole('heading',{name:'Chris',exact:true}).waitFor();
-    await dialog.getByText(/I live in Shreve Hall too/).waitFor();
-    await dialog.getByRole('button',{name:'See you around'}).click();
-    assert.equal(await storyPage.evaluate(key=>JSON.parse(localStorage.getItem(key)).firstWeek.nextMorning,storyKey),null);
     async function seekKylie(){
       await storyPage.evaluate(({x,z})=>{
         campusDebug.setPosition(x-.38,z-1.1);
@@ -1011,7 +1002,10 @@ try{
       },team[0]);
     }
     await seekKylie();
-    await kylieTalk.click();
+    await dialog.getByRole('heading',{name:'Chris',exact:true}).waitFor();
+    await dialog.getByText(/Kylie, this is Harper from my dorm/).waitFor();
+    assert.equal(await storyPage.evaluate(key=>JSON.parse(localStorage.getItem(key)).firstWeek.nextMorning,storyKey),null);
+    await dialog.getByRole('button',{name:'Say hi to Kylie'}).click();
     await dialog.getByRole('heading',{name:'Kylie',exact:true}).waitFor();
     await dialog.getByText(/put you down for breakfast at Ford tomorrow/).waitFor();
     assert.equal(await storyPage.evaluate(key=>JSON.parse(localStorage.getItem(key)).firstWeek.nextMorning,storyKey),'BGR group breakfast');

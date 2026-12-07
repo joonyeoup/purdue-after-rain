@@ -2121,6 +2121,10 @@ async function boot(){
       if(bgrCrowd){
         bgrCrowd.model.visible=active;
         bgrCrowd.team.visible=story.showBgrTeam;
+        if(story.needsChrisGreeting&&bgrCrowd.nearLeader(position)&&canSpeakNearby()&&
+          !policeChase&&!document.querySelector('dialog[open]')){
+          story.introduceKylie();
+        }
       }
     };
     nearbyBgrStudent=()=>canSpeakNearby()&&!photoMode.active&&!policeChase?bgrCrowd?.nearby(position):null;
