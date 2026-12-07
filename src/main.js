@@ -2082,6 +2082,9 @@ async function boot(){
       updateStoryCompanion?.(dt);
       updateBgrCrowd?.();
       updateThirdStreetParty?.();
+      if(story.pickupDue&&story.recordPickup(woodStreetFootball.status(position))){
+        worldNotice('Pickup football completed. Check your journal for the next BGR stop.');
+      }
     }
     renderer.render(scene,camera);
     if(playing&&runtime>nextHud){nextHud=runtime+.16;hud();}
@@ -2127,6 +2130,8 @@ async function boot(){
     // Stop the first leg of the Cane’s walk on State Street where the player can notice the truck.
     const canesShop=shops.find(place=>place.name==="Raising Cane's");
     storyPlaces.set(canes,{x:602.3,z:622.3,...canesShop,name:canes,arrival:tacoPlace.arrival,approach:tacoPlace.approach,lookAt:tacoPlace.lookAt});
+    const footballLot=storyPlaces.get(woodStreetFootballLandmark[0]);
+    storyPlaces.set(footballLot.name,{...footballLot,arrival:[519.2,705,.02],approach:[519.2,705],lookAt:[519.2,692.2]});
     storyPlaces.set(thirdStreetParty,{name:thirdStreetParty,x:-636,z:146,arrival:[-633.4,153,.10],approach:[-633.4,153],lookAt:[-643,148]});
     storyPlaces.set('Meredith South',{
       name:'Meredith South',x:-796.8,z:333.7,arrival:[-796.8,352,-.04],approach:[-796.8,352],
@@ -2227,6 +2232,27 @@ async function boot(){
     };
     nearbyPartyGuest=()=>!partyDrink&&!partyClimb&&canSpeakNearby()&&!photoMode.active&&!policeChase?
       thirdStreetCrowd?.nearby(position):null;
+    const photoFlash=$('#story-photo-flash');
+    function takePartyPhoto(){
+      const photoCamera=camera.clone();
+      photoCamera.position.set(position.x+3.1,position.y+.5,position.z+3.4);
+      photoCamera.lookAt(position.x,position.y+1.02,position.z-.3);
+      const fill=scene.children.find(object=>object.isHemisphereLight);
+      const intensity=fill?.intensity;
+      const wasVisible=avatar.model.visible;
+      if(fill)fill.intensity=Math.max(intensity,.75);
+      avatar.model.visible=true;
+      try{
+        renderer.render(scene,photoCamera);
+        return canvas.toDataURL('image/jpeg',.81);
+      }catch{
+        return null;
+      }finally{
+        avatar.model.visible=wasVisible;
+        if(fill)fill.intensity=intensity;
+        if(!reducedMotion)photoFlash.animate([{opacity:.55},{opacity:0}],{duration:220});
+      }
+    }
     stepPartyClimb=dt=>{
       const {from,to}=partyClimb;
       partyClimb.elapsed+=dt;
@@ -2234,8 +2260,8 @@ async function boot(){
       if(progress>=1){
         position.copy(from);
         grounded=true;
+        worldNotice(partyClimb.photoNotice??'Back on the ground.');
         partyClimb=null;
-        worldNotice('Back on the ground.');
         return;
       }
       const reach=T.MathUtils.smoothstep(Math.sin(Math.PI*progress),0,.6);
@@ -2244,6 +2270,9 @@ async function boot(){
       avatar.pose(0,false);
       const stroke=Math.sin(partyClimb.elapsed*10)*.4;
       avatar.gesture(-2.3+stroke,-2.3-stroke,.12,-.12);
+      if(progress>=.335&&!partyClimb.photoNotice){
+        partyClimb.photoNotice=partyClimb.onPhoto(takePartyPhoto());
+      }
     };
     const storyTargets=new Map();
     const outingButton=$('#story-outing-action');
@@ -2318,12 +2347,13 @@ async function boot(){
         dizzyOverlay.style.backgroundColor='';
         dizzyOverlay.hidden=dizzyStatus.hidden=false;
       },
-      climbPartyTree([x,z]){
+      playPickup:()=>canUseFootball()&&(woodStreetFootball.status(position).joined||toggleFootball()),
+      climbPartyTree([x,z],onPhoto){
         clear();guide.clear();resetEmotes();
         velocity.set(0,0,0);
         avatar.model.rotation.y=Math.atan2(x-position.x,z-position.z);
         grounded=false;
-        partyClimb={from:position.clone(),to:new T.Vector3(x,world.ground(x,z)+.30,z),elapsed:0};
+        partyClimb={from:position.clone(),to:new T.Vector3(x,world.ground(x,z)+.30,z),elapsed:0,onPhoto};
       },
       nearBgrLeader:()=>bgrCrowd?.nearLeader(position)??false,
       inFountain:()=>fountainRun.inWaterAt(position.x,position.z)&&position.y<=fountainRun.floorAt(position.x,position.z)+.5,

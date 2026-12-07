@@ -6,7 +6,7 @@ import { chromium, devices } from 'playwright';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir,writeFile } from 'node:fs/promises';
 import { crouchFlag, punchFlag, waveFlag } from '../src/emotes.js';
 import { chapterCount, completeObjective, curriculum, newStory, objective, readStory, report, storyKey } from '../src/story.js';
 import { dormBoxIds, dormsFor, roommatesFor, supportedDorms } from '../src/story-chapter-one.js';
@@ -63,6 +63,8 @@ assert.deepEqual(storyDormProfile('Windsor Halls').sections.map(section=>section
 const preview=newStory({name:'Test Sawyer',major:'cm',gender:'Woman',dorm:'Meredith South'});
 const previewSchedule=curriculum(preview.major);
 assert.equal(objective(preview,previewSchedule).label,'Move the boxes');
+assert.equal(report(preview).aura,0);
+assert.equal(report(preview).gpa,null);
 assert.equal(readStory({getItem:()=>JSON.stringify({...preview,gender:'Man'})}),null);
 const pastPreview={...preview,firstWeek:{intro:'unpack',plan:'study',eveningDone:true,followedUp:true,complete:true}};
 assert.deepEqual(readStory({getItem:()=>JSON.stringify(pastPreview)}),preview);
@@ -105,7 +107,7 @@ for(let i=0;i<8;i++){
   completeObjective(character,i%2===0);
   completeObjective(character,true);
 }
-assert.deepEqual(report(character),{semester:4,credits:24,gpa:3});
+assert.deepEqual(report(character),{semester:4,credits:24,gpa:3,aura:0});
 assert.equal(objective(character,plan).place,'Elliott Hall of Music');
 completeObjective(character);
 assert.equal(objective(character,plan),null);
@@ -909,7 +911,7 @@ try{
     await journal.getByRole('button',{name:'Fast travel'}).click();
     await storyPage.getByRole('button',{name:'Enter Ford with Eli'}).click();
     await storyPage.waitForFunction(()=>campusDebug.storyDining()?.phase==='walk');
-    const diningAction=storyPage.locator('#story-dining-interact');
+    let diningAction=storyPage.locator('#story-dining-interact');
     const diningWalk=async (...points)=>storyPage.evaluate(points=>{
       const read=()=>campusDebug.storyDining();
       for(const [x,z] of points){
@@ -1143,7 +1145,7 @@ try{
       await greeting.waitFor({state:'visible'});
       assert.equal(await dialog.isVisible(),false);
     }
-    const greeters=party.guests.filter(guest=>guest.greeting);
+    const greeters=party.guests.filter(guest=>guest.greeting&&guest.role==='chat');
     await approachGreeter(greeters[0]);
     await greeting.getByRole('button',{name:'Ignore'}).click();
     await greeting.waitFor({state:'hidden'});
@@ -1159,6 +1161,10 @@ try{
       await storyPage.locator('#student-talk').getByText(guest.name,{exact:true}).click();
       await dialog.getByRole('heading',{name:guest.name,exact:true}).waitFor();
     }
+    await talkToGuest(party.guests.find(({role})=>role==='pickup'));
+    await dialog.getByRole('button',{name:'Join tomorrow’s football catch'}).click();
+    await dialog.getByText(/West Wood Football Lot after breakfast/).waitFor();
+    await dialog.getByRole('button',{name:'Keep walking'}).click();
     const guest=party.guests.find(({role})=>role==='chat');
     await talkToGuest(guest);
     await dialog.getByRole('button',{name:guest.conversation[1],exact:true}).click();
@@ -1168,6 +1174,7 @@ try{
     await dialog.getByRole('button',{name:'No thanks'}).click();
     await talkToGuest(party.guests.find(({role})=>role==='drinks'));
     await dialog.getByRole('button',{name:'Take a soda'}).click();
+    await dialog.getByText(/\+5 Aura/).waitFor();
     await dialog.getByRole('button',{name:'Keep walking'}).click();
     assert.equal(await storyPage.evaluate(()=>campusDebug.storyParty().drinking),false);
     await talkToGuest(party.guests.find(({role})=>role==='climb'));
@@ -1182,11 +1189,16 @@ try{
     await storyPage.waitForFunction(()=>!campusDebug.storyParty()?.climbing);
     const afterClimb=await storyPage.evaluate(()=>campusDebug.position());
     assert.ok(Math.abs(afterClimb[1]-beforeClimb[1])<.06);
+    await storyPage.locator('#story-character-stats').getByText('Aura 15 · GPA —',{exact:true}).waitFor();
+    const photo=await storyPage.evaluate(key=>localStorage.getItem(key+'-third-street-photo'),storyKey);
+    assert.ok(photo?.startsWith('data:image/jpeg;base64,'));
+    await writeFile('labs/story-third-street-climb.jpg',Buffer.from(photo.split(',')[1],'base64'));
     await talkToGuest(party.guests.find(({role})=>role==='drinks'));
     await dialog.getByRole('button',{name:'Take a beer'}).click();
     await storyPage.locator('#story-party-status').waitFor();
     await storyPage.waitForFunction(()=>campusDebug.storyParty()?.dizziness>.5);
     assert.equal(await storyPage.evaluate(()=>campusDebug.storyParty().drinking),true);
+    await storyPage.screenshot({path:'labs/story-third-street-drunk.png'});
     await journal.getByRole('heading',{name:'BGR group breakfast'}).waitFor({timeout:18000});
     const acceptedParty=await storyPage.evaluate(key=>({
       week:JSON.parse(localStorage.getItem(key)).firstWeek,
@@ -1199,6 +1211,33 @@ try{
     assert.ok(acceptedParty.hour>=8&&acceptedParty.hour<8.1);
     assert.equal(await storyPage.locator('#story-party-status').isVisible(),false);
     assert.equal(await storyPage.evaluate(()=>campusDebug.storyParty()),null);
+    assert.equal(acceptedParty.week.pickup,'accepted');
+    diningAction=storyPage.locator('#story-dining-interact');
+    await journal.locator('#story-party-photo-image').waitFor();
+    assert.equal(await journal.locator('#story-aura').textContent(),'15');
+    assert.equal(await journal.locator('#story-gpa').textContent(),'—');
+    await journal.getByRole('button',{name:'Close'}).click();
+    await walk([0,2.80],[0,4.06]);
+    await storyPage.locator('#story-dorm-interact').getByText('Go outside').click();
+    await arrive('BGR group breakfast');
+    await act('Enter Ford for group breakfast');
+    await storyPage.waitForFunction(()=>campusDebug.storyDining()?.phase==='walk');
+    await diningWalk([-2.34,-1.68]);
+    await diningAction.getByText('See Hot Breakfast menu').click();
+    await dialog.getByRole('button',{name:'Pancakes and maple syrup',exact:true}).click();
+    await diningWalk([-4.60,-1.68],[-4.60,-1.24]);
+    await diningAction.getByText('Eat breakfast with the BGR group').click();
+    await storyPage.evaluate(()=>campusDebug.advance(1.4));
+    await diningWalk([0,-1.24],[0,4.08]);
+    await diningAction.getByText('Leave Ford together').click();
+    await dialog.getByRole('button',{name:'Make plans with Imani'}).click();
+    await arrive('Pickup football catch');
+    await act('Meet the football crew','Play football catch');
+    await storyPage.locator('#football-join').getByText('Leave football catch').waitFor();
+    await storyPage.locator('#football-throw').waitFor({timeout:28000});
+    await storyPage.locator('#football-throw').click();
+    await storyPage.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).firstWeek.pickup==='played',storyKey);
+    await storyPage.locator('#story-hint').getByText(/Pick up your BGR credentials/).waitFor();
     await storyPage.evaluate(({key,save})=>{
       save.firstWeek.bgr=null;
       localStorage.setItem(key,JSON.stringify(save));

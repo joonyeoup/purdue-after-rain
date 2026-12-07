@@ -10,6 +10,11 @@ export const fordDining='Ford Dining Court';
 export const krachLawn='Krach Lawn';
 export const canes='Raising Cane’s';
 export const thirdStreetParty='Third Street';
+export const pickupFootball={
+  kind:'pickup',label:'Pickup football catch',place:'West Wood Football Lot',day:2,
+  action:'Meet the football crew',note:'Join the West Wood crew after breakfast. Catch a pass and throw it back to finish the meetup.',
+};
+export const partyAura={tree:10,drink:5};
 export const fordMeals=[...fordStations.flatMap(station=>station.items),'Brick-oven pizza','Stir-fry','Salad bar'];
 export const nextMorningPlans={bgr:'BGR group breakfast',nap:'Early campus walk'};
 export const reasonsForPurdue=['The program','A fresh start','The campus'];
@@ -42,7 +47,7 @@ export function roommatesFor(gender,dorm){
 }
 
 export function newFirstWeek(){
-  return {boxes:[],hallChoice:null,visited:[],roommateIntro:null,fordTip:false,lunch:null,bgr:null,bgrDone:false,nextMorning:null,tacoDinner:null,tacoSpotted:false,partyChoice:null,partyDone:false,
+  return {boxes:[],hallChoice:null,visited:[],roommateIntro:null,fordTip:false,lunch:null,bgr:null,bgrDone:false,nextMorning:null,tacoDinner:null,tacoSpotted:false,partyChoice:null,partyDone:false,partyTree:false,partyDrink:false,pickup:null,
     orientationStep:0,openHouse:null,club:null,breakfastMeal:null,breakfastFriend:null};
 }
 
@@ -67,6 +72,10 @@ export function validFirstWeek(week){
     (week.tacoDinner===null||(week.bgr==='nap'&&week.bgrDone&&tacoMenu.includes(week.tacoDinner)))&&
     typeof week.tacoSpotted==='boolean'&&(!week.tacoSpotted||(week.bgr==='nap'&&week.bgrDone))&&
     [null,'yes','no'].includes(week.partyChoice)&&typeof week.partyDone==='boolean'&&
+    typeof week.partyTree==='boolean'&&typeof week.partyDrink==='boolean'&&
+    [null,'accepted','played','skipped'].includes(week.pickup)&&
+    (!(week.partyTree||week.partyDrink||week.pickup)||week.partyChoice==='yes')&&
+    (!['played','skipped'].includes(week.pickup)||(week.partyDone&&week.orientationStep>0))&&
     (week.partyChoice===null?(week.partyDone===false):(week.bgr==='bgr'&&week.bgrDone&&!!week.nextMorning&&
       (week.partyChoice==='yes'||week.partyDone)))&&validOrientation(week);
 }
@@ -87,6 +96,7 @@ export function chapterOneBeat(story,classroom){
           {label:'Find the party on Third Street',place:thirdStreetParty,kind:'party'}:
           {label:'Talk to Chris about tonight',place:krachLawn,kind:'party-invite'};
       }
+      if(week.pickup==='accepted'&&week.partyDone&&week.orientationStep>0)return pickupFootball;
       const event=orientationSchedule(week,classroom)[week.orientationStep];
       return event?{...event,kind:'orientation'}:{label:'Orientation complete',kind:'orientation-done'};
     }

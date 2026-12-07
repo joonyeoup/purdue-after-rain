@@ -3,10 +3,10 @@ import { fordMenuSource } from './story-ford-menu.js';
 import { majors, majorById } from './majors.js';
 import { chapterCount, completeObjective, creditsToGraduate, curriculum, genders, legacySemesters, newStory,
   objective, readStory, report, storyKey } from './story.js';
-import { dormBoxIds, dormsFor, fordDining, fordMeals, housingSource, krachLawn, neighborRoomIds, nextMorningPlans, reasonsForPurdue, roommateIsFollowing, roommatesFor }
+import { dormBoxIds, dormsFor, fordDining, fordMeals, housingSource, krachLawn, neighborRoomIds, nextMorningPlans, partyAura, reasonsForPurdue, roommateIsFollowing, roommatesFor }
   from './story-chapter-one.js';
 
-export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,isInDining,inOwnRoom,inFountain,nearBgrLeader,setStoryHour,returnToDorm,enterFord,climbPartyTree,startPartyDrink}){
+export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,isInDining,inOwnRoom,inFountain,nearBgrLeader,setStoryHour,returnToDorm,enterFord,climbPartyTree,startPartyDrink,playPickup}){
   const get=id=>document.getElementById('story-'+id);
   const setup=get('setup'),journal=get('journal'),profile=get('profile'),quiz=get('quiz');
   const resume=get('resume'), resumeGender=resume.elements.gender;
@@ -16,6 +16,9 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   let save=readStory(localStorage), story=null, schedule=null, next=null, feedback='', saved=true, roommates=[];
 
   let chrisGreeted=false;
+  let partyPhoto=null;
+  const photoKey=storyKey+'-third-street-photo';
+  const gpaLabel=gpa=>gpa===null?'—':gpa.toFixed(2);
 
   function persist(){
     try{
@@ -42,6 +45,12 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   function begin(record){
     story=record;
     chrisGreeted=false;
+    partyPhoto=null;
+    if(story.firstWeek?.partyTree){
+      try{partyPhoto=localStorage.getItem(photoKey);}catch{}
+      if(!partyPhoto?.startsWith('data:image/jpeg;base64,'))partyPhoto=null;
+    }
+    get('character-stats').hidden=false;
     schedule=curriculum(story.major);
     persist();
     setup.close();
@@ -52,6 +61,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
     if(task?.kind==='tacos'||task?.kind==='canes')setStoryHour(22);
     else if(task?.kind==='party')setStoryHour(21);
     else if(task?.id==='breakfast'&&story.firstWeek.partyDone)setStoryHour(8);
+    else if(task?.kind==='pickup')setStoryHour(13);
     syncHint();
   }
   function changeMoveIn(change){
@@ -296,14 +306,34 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
     const later=()=>storyButton('Keep walking',leave);
     if(role==='climb'){
       showScene(name,context,'See the bikes up there? Think you can climb high enough to get a look?',[
-        storyButton('Climb the tree',()=>{leave();climbPartyTree(tree);},true),
+        storyButton('Climb the tree',()=>{leave();climbPartyTree(tree,saveTreePhoto);},true),
         storyButton('Stay on the ground',leave),
       ]);
     }else if(role==='drinks'){
       showScene(name,context,'Want something to drink? There’s beer and soda.',[
-        storyButton('Take a soda',()=>showScene(name,context,'Here you go. Come hang out with us if you want.',[later()])),
-        storyButton('Take a beer',()=>{leave();startPartyDrink(()=>finishParty('yes'));}),
+        storyButton('Take a soda',()=>{
+          const earned=awardDrinkAura();
+          showScene(name,context,earned?'Here you go. +'+partyAura.drink+' Aura.':'Here you go. Come hang out with us if you want.',[later()]);
+        }),
+        storyButton('Take a beer',()=>{
+          awardDrinkAura();
+          leave();
+          startPartyDrink(()=>finishParty('yes'));
+        }),
         storyButton('No thanks',leave),
+      ]);
+    }else if(role==='pickup'){
+      const [line,label,reply]=conversation;
+      if(story.firstWeek.pickup==='accepted'){
+        showScene(name,context,reply,[later()]);
+        return;
+      }
+      showScene(name,context,line,[
+        storyButton(label,()=>{
+          changeMoveIn(week=>{week.pickup='accepted';});
+          showScene(name,context,reply,[later()]);
+        },true),
+        storyButton('Maybe another time',leave),
       ]);
     }else{
       const [line,label,reply]=conversation;
@@ -311,6 +341,52 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
         storyButton(label,()=>showScene(name,context,reply,[later()]),true),later(),
       ]);
     }
+  }
+
+  function awardDrinkAura(){
+    if(story.firstWeek.partyDrink)return false;
+    changeMoveIn(week=>{week.partyDrink=true;});
+    return true;
+  }
+
+  function saveTreePhoto(data){
+    const earned=!story.firstWeek.partyTree;
+    if(data){
+      partyPhoto=data;
+      try{localStorage.setItem(photoKey,data);}catch{}
+    }
+    if(earned)changeMoveIn(week=>{week.partyTree=true;});
+    return (data?'Climb photo added to your journal.':'You reached the branches.')+
+      (earned?' +'+partyAura.tree+' Aura.':'');
+  }
+
+  function pickupReady(task){
+    return task?.kind==='pickup'&&!isInDorm()&&!isInDining()&&near(task.place);
+  }
+
+  function finishPickup(result){
+    changeMoveIn(week=>{week.pickup=result;});
+    scene.close();
+    clearRoute();
+    feedback=result==='played'?'Pickup football completed.':'You skipped pickup football.';
+    if(journal.open)render();
+  }
+
+  function attendPickup(){
+    const task=objective(story,schedule);
+    if(!pickupReady(task))return false;
+    showScene('West Wood football crew','Orientation day 2 · '+task.place,
+      'Ready for a few throws? Let us send you a pass, then aim at someone and throw it back.',[
+        storyButton('Play football catch',()=>{
+          scene.close();
+          if(!playPickup())showScene('West Wood football crew',task.place,
+            'Walk farther into the parking lot and use Join football catch.',[
+              storyButton('Back to the lot',()=>scene.close(),true),
+            ]);
+        },true),
+        storyButton('Skip pickup',()=>finishPickup('skipped')),
+      ]);
+    return true;
   }
 
   function finishParty(choice){
@@ -389,7 +465,10 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   function breakfastIntroductions(){
     showScene('Kylie','Orientation day 2 · Ford Dining Court',
       'You’ve got a seat with us. Imani is putting together a study group and Jamie wants to check out student clubs. Who do you want to catch up with later?',
-      breakfastFriends.map(name=>storyButton('Make plans with '+name,()=>finishOrientation(week=>{week.breakfastFriend=name;}))));
+      breakfastFriends.map(name=>storyButton('Make plans with '+name,()=>{
+        finishOrientation(week=>{week.breakfastFriend=name;});
+        if(story.firstWeek.pickup==='accepted')setStoryHour(13);
+      })));
   }
 
   function attendOrientation(event=objective(story,schedule)){
@@ -570,7 +649,9 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   function syncHint(){
     if(!story)return;
     const task=objective(story,schedule);
-    const status=story.firstWeek?'Chapter 1':'Semester '+report(story).semester;
+    const {semester,aura,gpa}=report(story);
+    get('character-stats').textContent='Aura '+aura+' · GPA '+gpaLabel(gpa);
+    const status=story.firstWeek?'Chapter 1':'Semester '+semester;
     const label=task?status+' · '+task.label:'Graduated · Open journal';
     if(hint.textContent!==label)hint.textContent=label;
   }
@@ -616,7 +697,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
     answers.replaceChildren(...labels.slice(shift),...labels.slice(0,shift));
   }
   function render(){
-    const {semester,credits,gpa}=report(story);
+    const {semester,credits,gpa,aura}=report(story);
     next=objective(story,schedule);
     get('identity').textContent=[story.name,story.gender,majorById(story.major).name,story.dorm].join(' · ');
     const creditGoal=creditsToGraduate;
@@ -624,7 +705,14 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
     get('term').textContent=semester+' / '+(story.firstWeek?chapterCount:legacySemesters);
     get('credits').textContent=credits+' / '+creditGoal;
     get('progress').max=creditGoal;get('progress').value=credits;
-    get('gpa').textContent=gpa===null?'—':gpa.toFixed(2);
+    get('gpa').textContent=gpaLabel(gpa);
+    get('aura').textContent=aura;
+    const photo=get('party-photo-image'),download=get('party-photo-download');
+    get('party-photo').hidden=!partyPhoto;
+    if(partyPhoto&&photo.getAttribute('src')!==partyPhoto){
+      photo.src=partyPhoto;
+      download.href=partyPhoto;
+    }
     get('feedback').textContent=[feedback,saved?'':'This browser could not save progress. Keep this tab open to continue.'].filter(Boolean).join(' ');
     renderOrientation();
     if(story.firstWeek){
@@ -632,7 +720,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
       get('objective').textContent=next.label;
       const inDorm=isInDorm();
       const inside=inDorm||isInDining();
-      const isOrientation=next.kind==='orientation';
+      const isOrientation=next.kind==='orientation'||next.kind==='pickup';
       const lunch=next.kind==='lunch';
       const bgr=next.kind==='bgr';
       const wantsNap=next.kind==='nap';
@@ -659,7 +747,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
       }else if(next.kind==='party-invite'){
         note='Breakfast is booked. Talk to Chris near Kylie’s unicorn sign before you go.';
       }else if(next.kind==='party'){
-        note='Chris heard about a party on Third Street. Meet him there to see what’s going on.';
+        note=story.firstWeek.pickup==='accepted'?'Football catch is booked for tomorrow after breakfast.':'Explore the party and talk to people around the trees.';
       }else if(next.kind==='plan'){
         note='You rested and can plan a quiet early walk with your roommate.';
       }else if(isOrientation){
@@ -674,9 +762,9 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
         note=(inDorm?'Talk with ':'Return to your dorm to talk with ')+roommates[0].name+' about lunch. '+visited.length+' of '+neighborRoomIds.length+' rooms visited.';
       }
       get('notes').textContent=note;
-      const orientReady=orientationReady(next);
+      const orientReady=orientationReady(next)||pickupReady(next);
       const eveningAction=partyReady('party-invite')?'Talk to Chris':partyReady('party')?'Hang out on Third Street':null;
-      const canTravel=['bgr','canes','tacos','party-invite','party','orientation'].includes(next.kind);
+      const canTravel=['bgr','canes','tacos','party-invite','party','orientation','pickup'].includes(next.kind);
       const needsTravel=canTravel?!near(next.place):(lunch&&!atFord)||wantsNap;
       const showTravel=Boolean(next.place)&&!inside&&needsTravel;
       get('travel').hidden=!showTravel;
@@ -760,7 +848,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   };
   get('action').onclick=()=>{
     if(story?.firstWeek){
-      const actions={lunch:meetAtFord,'after-lunch':afterLunch,nap,plan:planTomorrow,party:attendParty,'party-invite':inviteToParty,orientation:()=>attendOrientation(next),'move-in':showRoommateIntro};
+      const actions={lunch:meetAtFord,'after-lunch':afterLunch,nap,plan:planTomorrow,party:attendParty,pickup:attendPickup,'party-invite':inviteToParty,orientation:()=>attendOrientation(next),'move-in':showRoommateIntro};
       actions[next?.kind]?.();
       return;
     }
@@ -779,6 +867,14 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   return {
     talkToBgrStudent,
     talkToPartyGuest,
+    get pickupDue(){return story?.firstWeek?.pickup==='accepted'&&objective(story,schedule)?.kind==='pickup';},
+    recordPickup(status){
+      if(status.joined&&status.streak>=2){
+        finishPickup('played');
+        return true;
+      }
+      return false;
+    },
     get partyActive(){return !!story&&objective(story,schedule)?.kind==='party';},
     serveTacos,
     discoverTacos,
@@ -794,6 +890,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
       if(partyReady('party'))return {label:'Hang out on Third Street',run:attendParty};
       if(!story?.firstWeek?.nextMorning)return null;
       const event=objective(story,schedule);
+      if(pickupReady(event))return {label:event.action,run:attendPickup};
       return orientationReady(event)?{label:event.action,run:()=>attendOrientation(event)}:null;
     },
     onDormExit(){

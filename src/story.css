@@ -21,7 +21,7 @@
 .story-chapter-track li[data-status="current"]{border-color:var(--gold);color:var(--gold);background:#d4b78214}
 .story-chapter-track li[data-status="complete"]{border-color:var(--mint);color:var(--mint)}
 #story-housing-source:hover{text-decoration-thickness:2px}
-.story-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 0}
+.story-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0 0}
 .story-metrics div{border:1px solid var(--edge);border-radius:6px;padding:7px 10px;background:#ffffff07}
 .story-metrics dt{font-size:.75rem;color:var(--gold)}
 .story-metrics dd{margin:0;font-size:1.05rem;font-weight:720;font-variant-numeric:tabular-nums}
@@ -42,7 +42,7 @@
 #story-classes .story-course-term{font-weight:700;margin:.65em 0 .2em}
 #story-hint{pointer-events:auto;display:block;text-align:left;padding:4px 0 0;border:none;color:var(--gold);font-size:.78rem;max-width:min(230px,50vw);background:none}
 #story-hint:hover{text-decoration:underline}
-@media(max-width:450px){.story-fields{grid-template-columns:1fr}.story-fields label{grid-template-columns:5.4rem minmax(0,1fr);align-items:center}.story-section .primary{padding:.55rem .8rem}}
+@media(max-width:450px){.story-metrics{grid-template-columns:repeat(2,1fr)}.story-fields{grid-template-columns:1fr}.story-fields label{grid-template-columns:5.4rem minmax(0,1fr);align-items:center}.story-section .primary{padding:.55rem .8rem}}
 
 #story-lecture{left:auto;right:clamp(12px,5vw,80px);width:min(92vw,450px);padding:22px;background:#14191ff7;border-color:#d4b78270}
 #story-lecture::backdrop{background:linear-gradient(90deg,transparent 25%,#090e175c)}
@@ -73,7 +73,7 @@ body:has(#story-scene[open]) :is(header,footer,#hud){visibility:hidden}
   #story-scene-choices button{width:100%;min-height:44px}
 }
 
-.move-in-preview :is(.story-metrics,#story-progress,details.story-section:not(#story-orientation)){display:none}
+.move-in-preview :is(#story-progress,details.story-section:not(#story-orientation)){display:none}
 body:is(.story-dorm,.story-dining) .toolbar button:not(#story-button),
 body:is(.story-dorm,.story-dining) #hud > :not(#story-dorm-panel,#story-dining-panel,#touch),
 body:is(.story-dorm,.story-dining) #touch .touch-actions{display:none}
@@ -147,3 +147,8 @@ body:is(.story-dorm,.story-dining) #touch{justify-content:flex-start}
   #story-party-greeting{bottom:218px}
   #story-party-greeting button{min-height:44px}
 }
+
+
+#story-character-stats{display:block;margin-top:5px;color:var(--gold);font-size:.77rem}
+#story-photo-flash{position:absolute;inset:0;background:white;opacity:0;pointer-events:none}
+#story-party-photo-image{display:block;width:min(100%,520px);margin-bottom:8px;border-radius:8px}

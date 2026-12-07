@@ -1,6 +1,6 @@
 import { majors } from './majors.js';
 import { majorLecture, sharedLectures } from './story-lectures.js';
-import { chapterOneBeat, dormsFor, newFirstWeek, nextMorningPlans, supportedDorms, validFirstWeek } from './story-chapter-one.js';
+import { chapterOneBeat, dormsFor, newFirstWeek, nextMorningPlans, partyAura, supportedDorms, validFirstWeek } from './story-chapter-one.js';
 
 export const storyKey='purdue-story-v1';
 export const genders=['Man','Woman'];
@@ -146,7 +146,8 @@ export function readStory(storage){
 export function report(story){
   const count=story.grades.length;
   return {semester:story.firstWeek?1:Math.min(legacySemesters,Math.floor(count/2)+1),credits:count*creditsPerCourse,
-    gpa:count?story.grades.reduce((sum,grade)=>sum+grades[grade],0)/count:null};
+    gpa:count?story.grades.reduce((sum,grade)=>sum+grades[grade],0)/count:null,
+    aura:(story.firstWeek?.partyTree?partyAura.tree:0)+(story.firstWeek?.partyDrink?partyAura.drink:0)};
 }
 
 export function objective(story,schedule){

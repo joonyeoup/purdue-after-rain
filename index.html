@@ -17,7 +17,7 @@
 <div id="loading" role="status"><progress max="100" value="5"></progress><span>Preparing campus…</span></div>
 </main>
 <section id="hud" hidden aria-label="Campus status">
-<div class="location"><div class="location-meta"><small id="weather"></small><small id="conditions"></small></div><strong id="place">Engineering Mall</strong><span id="hud-player" hidden></span><span id="hud-major" hidden></span><span id="activity"></span><span id="online-status" role="status"></span><span id="squirrel-score" hidden></span><!-- story-dev --><button id="story-hint" type="button" hidden></button><!-- /story-dev --></div>
+<div class="location"><div class="location-meta"><small id="weather"></small><small id="conditions"></small></div><strong id="place">Engineering Mall</strong><span id="hud-player" hidden></span><span id="hud-major" hidden></span><span id="activity"></span><span id="online-status" role="status"></span><span id="squirrel-score" hidden></span><!-- story-dev --><button id="story-hint" type="button" hidden></button><span id="story-character-stats" hidden></span><!-- /story-dev --></div>
 <aside id="nav-guide" aria-label="Walking directions" hidden><span id="nav-arrow" aria-hidden="true">↑</span><div><strong id="nav-place"></strong><span id="nav-step"></span></div><button id="nav-stop" aria-label="Stop directions">×</button></aside>
 <canvas id="minimap" width="180" height="180" aria-label="Local map"></canvas>
 <div id="reticle" aria-hidden="true"></div>
@@ -35,6 +35,7 @@
     <button id="story-party-ignore" type="button">Ignore</button>
   </div>
 </aside>
+<div id="story-photo-flash" aria-hidden="true"></div>
 <div id="story-party-dizzy" aria-hidden="true" hidden></div>
 <div id="story-party-status" role="status" hidden>You feel dizzy…</div>
 <!-- /story-dev -->
@@ -277,7 +278,7 @@
   <div class="dialog-head"><h2 id="story-journal-heading">Student journal</h2><button data-close>Close</button></div>
   <div id="story-identity"></div>
   <ol id="story-chapter-track" class="story-chapter-track" aria-label="Eight semester chapters" hidden></ol>
-  <dl class="story-metrics"><div><dt>Semester</dt><dd id="story-term"></dd></div><div><dt>Credits</dt><dd id="story-credits"></dd></div><div><dt>GPA</dt><dd id="story-gpa"></dd></div></dl>
+  <dl class="story-metrics"><div><dt>Semester</dt><dd id="story-term"></dd></div><div><dt>Credits</dt><dd id="story-credits"></dd></div><div><dt>GPA</dt><dd id="story-gpa"></dd></div><div><dt>Aura</dt><dd id="story-aura"></dd></div></dl>
   <progress id="story-progress" aria-label="Academic credits"></progress>
   <p id="story-feedback" role="status"></p>
   <section class="story-section">
@@ -297,6 +298,11 @@
     <div id="story-orientation-sources" class="story-actions" aria-label="Orientation sources"></div>
   </details>
   <details class="story-section"><summary>Course plan and grades</summary><ol id="story-classes"></ol></details>
+  <section id="story-party-photo" class="story-section" hidden>
+    <h3>Third Street photo</h3>
+    <img id="story-party-photo-image" alt="Your character climbing the tree at the Third Street party">
+    <a id="story-party-photo-download" download="third-street-tree-climb.jpg">Download photo</a>
+  </section>
   <p id="story-affiliation" class="story-note" hidden></p>
 </dialog>
 <dialog id="story-lecture" aria-labelledby="story-lecture-title">

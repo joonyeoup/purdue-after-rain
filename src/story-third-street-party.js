@@ -20,7 +20,7 @@ const topics=[
   ['Wait, you went to the same high school too?', 'Ask where they’re from', 'A little town near Fort Wayne. I thought I was the only person from there at Purdue.'],
   ['I told my roommate I’d be back in ten minutes. That was an hour ago.', 'Ask if they’re coming out', 'They just texted me asking where the party was. Guess that answers it.'],
   ['We were debating whether we could get to class from here without looking at a map.', 'Ask who won', 'Nobody. We couldn’t even agree which direction the Bell Tower was.'],
-  ['Someone in our group is trying to start a pickup soccer game tomorrow.', 'Ask where', 'On the lawn by the CoRec if there’s space. Just show up if you’re around.'],
+  ['A few of us are throwing a football at the West Wood lot tomorrow. Want to join after breakfast?', 'Join tomorrow’s football catch', 'See you at the West Wood Football Lot after breakfast. We’ll throw you a pass.'],
   ['Three people have asked me how the bikes got up there. I just got here.', 'Look up at the bikes', 'At this point I’m waiting for someone to claim one of them.'],
   ['We heard this was a block party, so we just followed the noise from the dorm.', 'Ask who called it a block party', 'Our neighbor did. He’s been on campus for one day and already knows everybody.'],
 ];
@@ -97,7 +97,7 @@ export function createThirdStreetParty(world){
         const speaking=slot===group%size;
         students.push({
           name:firstNames[index%firstNames.length]+' '+lastNames[Math.floor(index/firstNames.length)%lastNames.length],
-          role:'chat',conversation:topics[(group+slot)%topics.length],speaking,
+          role:(group+slot)%topics.length===3?'pickup':'chat',conversation:topics[(group+slot)%topics.length],speaking,
           greeting:speaking?greetings[group%greetings.length]:null,
           x,y:world.ground(x,z)+.30,z,yaw:angle+Math.PI,
         });
