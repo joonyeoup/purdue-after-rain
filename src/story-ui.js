@@ -107,7 +107,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
       return;
     }
     if(role==='groupmate'){
-      meetChris(krachLawn);
+      talkToChrisAtKrach();
       return;
     }
     const [opener,option,reply]=conversation;
@@ -231,11 +231,10 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
     if(!isInDorm())feedback=route(choice==='bgr'?krachLawn:story.dorm);
   }
 
-  function meetChris(where=story.dorm){
-    const line=where===krachLawn?
-      'Hey, we’re in the same BGR group. I live in '+story.dorm+' too. Kylie’s the one with the unicorn sign.':
-      'Hey, I’m Chris. I live down the hall. Our BGR leader is Kylie. Look for her unicorn sign when you get to Krach Lawn.';
-    showScene(bgrGroupmate.name,where,line,[storyButton('See you around',()=>scene.close(),true)]);
+  function talkToChrisAtKrach(){
+    showScene(bgrGroupmate.name,krachLawn,
+      'Hey, we’re in the same BGR group. I live in '+story.dorm+' too. Kylie’s the one with the unicorn sign.',
+      [storyButton('See you around',()=>scene.close(),true)]);
   }
 
   function bookBgrBreakfast(){
@@ -407,7 +406,6 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   const moveIn={
     progress:()=>story.firstWeek,
     introduce:showRoommateIntro,
-    meetChris,
     nap,
     rememberFordTip(){
       if(!story.firstWeek.fordTip)changeMoveIn(week=>{week.fordTip=true;});

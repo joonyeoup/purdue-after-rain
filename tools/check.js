@@ -1107,9 +1107,8 @@ try{
     await journal.getByRole('heading',{name:'Decide what to do after lunch'}).waitFor();
     await journal.getByRole('button',{name:'Close'}).click();
     await walk([0,3.68],[1.88,3.68]);
-    await storyPage.locator('#story-dorm-interact').getByText('Talk to Chris').click();
-    await storyPage.locator('#story-scene').getByText(/I live down the hall/).waitFor();
-    await storyPage.locator('#story-scene').getByRole('button',{name:'See you around'}).click();
+    assert.equal(await storyPage.locator('#story-dorm-interact').getByText('Talk to Chris').isVisible(),false);
+    assert.equal(await storyPage.locator('#story-scene').isVisible(),false);
     await walk([0,3.68],[0,.91]);
     await storyPage.locator('#story-button').click();
     await journal.getByRole('button',{name:'Talk to Eli'}).click();

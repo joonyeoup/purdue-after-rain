@@ -3,7 +3,6 @@ import { landmarkBuilder } from './landmark-builder.js';
 import { person } from './people.js';
 import { dormBoxIds, neighborRoomIds, roommateIsFollowing } from './story-chapter-one.js';
 import { storyDormProfile } from './story-dorm-floors.js';
-import { bgrGroupmate } from './story-orientation.js';
 import { storyCompanion } from './story-companion.js';
 import { buildStoryDormWing } from './story-dorm-wing.js';
 
@@ -233,12 +232,6 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
   for(const scene of neighborScenes)hallModel.add(scene.model,scene.sign);
   const wing=buildStoryDormWing(interior,material,profile,{dorm,hall,sign,writeSign});
   hallModel.add(wing.model);
-  const chris=person(bgrGroupmate.jacket,bgrGroupmate.skin,bgrGroupmate.style);
-  chris.model.name=bgrGroupmate.name;
-  chris.model.position.set(1.95,.02,4.12);
-  chris.model.rotation.y=-2.45;
-  chris.pose(0,false);
-  hallModel.add(chris.model);
   let occupiedNeighbor=neighbors[0];
   function syncNeighborRooms(){
     const sectionIndex=profile.sections.indexOf(currentSection);
@@ -474,7 +467,6 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
     if(!hallIsOpen())return distance(player,roomDoor)<1.38?{type:'decide',label:'Talk about exploring the hall'}:null;
     if(distance(player,lobbyDoor)<1.02)return {type:'exit',label:'Go outside'};
     if(distance(player,floorPanel)<1.15)return {type:'floor',label:'Choose a floor'};
-    if(atHome()&&player.z>2&&distance(player,chris.model.position)<1.24)return {type:'talk-to-chris',label:'Talk to Chris'};
     const doors=opened();
     for(const room of neighbors){
       if(player.z>2&&distance(player,{x:room.x,z:roomDoor.z})<1.38&&!doors.has(room.id)){
@@ -529,7 +521,6 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
         break;
       case 'talk-to-neighbor':showNeighbor(current.room);break;
       case 'talk-to-tour-neighbor':showTourNeighbor(current.room);break;
-      case 'talk-to-chris':moveIn.meetChris();break;
       case 'talk-to-roommate':moveIn.introduce();break;
       case 'nap':moveIn.nap();break;
       case 'exit':leave();break;
@@ -586,7 +577,6 @@ export function createStoryDorm({dorm,avatar,roommates,moveIn,open,leave,clear})
     if(!paused)move(dt,strafe,forward);
     noticeLeft=Math.max(0,noticeLeft-dt);
     hallModel.visible=hallIsOpen();
-    chris.model.visible=atHome();
     const doors=opened();
     furnishedWingRoom=null;
     let nearest=6;
