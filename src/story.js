@@ -1,6 +1,6 @@
 import { majors } from './majors.js';
 import { majorLecture, sharedLectures } from './story-lectures.js';
-import { chapterOneBeat, dormsFor, newFirstWeek, supportedDorms, validFirstWeek } from './story-chapter-one.js';
+import { chapterOneBeat, dormsFor, newFirstWeek, nextMorningPlans, supportedDorms, validFirstWeek } from './story-chapter-one.js';
 
 export const storyKey='purdue-story-v1';
 export const genders=['Man','Woman'];
@@ -130,6 +130,8 @@ export function readStory(storage){
       }
       if(save.firstWeek&&typeof save.firstWeek==='object'&&!Array.isArray(save.firstWeek)){
         save.firstWeek={...newFirstWeek(),...save.firstWeek};
+        const week=save.firstWeek;
+        if(week.bgr==='bgr'&&week.bgrDone===true&&week.nextMorning===null)week.nextMorning=nextMorningPlans.bgr;
       }
       if(!validFirstWeek(save.firstWeek)||!dormsFor(save.gender).includes(save.dorm)||save.graduated)return null;
     }

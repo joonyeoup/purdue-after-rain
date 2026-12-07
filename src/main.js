@@ -2118,7 +2118,10 @@ async function boot(){
         bgrCrowd=createStoryBgrCrowd((x,z)=>world.ground(x,z));
         scene.add(bgrCrowd.model);
       }
-      if(bgrCrowd)bgrCrowd.model.visible=active;
+      if(bgrCrowd){
+        bgrCrowd.model.visible=active;
+        bgrCrowd.team.visible=story.showBgrTeam;
+      }
     };
     nearbyBgrStudent=()=>canSpeakNearby()&&!photoMode.active&&!policeChase?bgrCrowd?.nearby(position):null;
     const storyTargets=new Map();
@@ -2170,6 +2173,7 @@ async function boot(){
       isInDorm:()=>Boolean(storyDorm?.active),
       isInDining:()=>Boolean(storyDining?.active),
       inOwnRoom:()=>Boolean(storyDorm?.inOwnRoom),
+      nearBgrLeader:()=>bgrCrowd?.nearLeader(position)??false,
       inFountain:()=>fountainRun.inWaterAt(position.x,position.z)&&position.y<=fountainRun.floorAt(position.x,position.z)+.5,
       enterFord(roommate,chooseFood,finished,breakfast){
         document.exitPointerLock?.();
@@ -2282,6 +2286,7 @@ async function boot(){
         return model?.visible?model.position.toArray():null;
       },
       storyBgrCrowd:()=>bgrCrowd?.model.visible?bgrCrowd.students:null,
+      storyBgrTeam:()=>bgrCrowd?.model.visible&&bgrCrowd.team.visible?bgrCrowd.groupmates:null,
       async visual(name,hour,mode='Medium',weatherKind='clear'){
         const [x,z,h,tx,tz,th]=reviewViews[name];
         position.set(x,world.ground(x,z)+.30,z);

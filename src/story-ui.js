@@ -1,4 +1,4 @@
-import { breakfastFriends, clubActivities, openHouses, orientationSchedule, orientationSources } from './story-orientation.js';
+import { bgrGroupmate, bgrLeader, breakfastFriends, clubActivities, openHouses, orientationSchedule, orientationSources } from './story-orientation.js';
 import { fordMenuSource } from './story-ford-menu.js';
 import { majors, majorById } from './majors.js';
 import { chapterCount, completeObjective, creditsToGraduate, curriculum, genders, legacySemesters, newStory,
@@ -6,7 +6,7 @@ import { chapterCount, completeObjective, creditsToGraduate, curriculum, genders
 import { dormBoxIds, dormsFor, fordDining, fordMeals, housingSource, krachLawn, neighborRoomIds, nextMorningPlans, reasonsForPurdue, roommateIsFollowing, roommatesFor }
   from './story-chapter-one.js';
 
-export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,isInDining,inOwnRoom,inFountain,enterFord}){
+export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,isInDining,inOwnRoom,inFountain,nearBgrLeader,enterFord}){
   const get=id=>document.getElementById('story-'+id);
   const setup=get('setup'),journal=get('journal'),profile=get('profile'),quiz=get('quiz');
   const resume=get('resume'), resumeGender=resume.elements.gender;
@@ -78,7 +78,23 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
     showScene(roommates[0].name,roommates[0].major+' · '+where,line,options);
   }
 
-  function talkToBgrStudent({name,conversation}){
+  function talkToBgrStudent({name,conversation,role}){
+    const week=story.firstWeek;
+    if(role==='leader'){
+      if(week.bgr==='bgr'&&!week.bgrDone){
+        bookBgrBreakfast();
+        return;
+      }
+      const event=objective(story,schedule);
+      if(event?.leader&&attendOrientation(event))return;
+      showScene(name,'Boiler Gold Rush · '+krachLawn,'Look for the unicorn again whenever it’s time to meet up.',
+        [storyButton('See you around',()=>scene.close(),true)]);
+      return;
+    }
+    if(role==='groupmate'){
+      meetChris(krachLawn);
+      return;
+    }
     const [opener,option,reply]=conversation;
     const finish=()=>scene.close();
     const context='Boiler Gold Rush · '+krachLawn;
@@ -188,7 +204,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
 
   function afterLunch(){
     if(story.firstWeek.bgr!==null)return;
-    roommateScene('The Boiler Gold Rush crowd is getting together on Krach Lawn. Want to go check it out, or head back for a nap?',[
+    roommateScene('Kylie is somewhere on Krach Lawn holding a unicorn sign. Want to find her, or head back for a nap?',[
       storyButton('Go to Krach Lawn',()=>chooseAfternoon('bgr'),true),
       storyButton('Head back for a nap',()=>chooseAfternoon('nap')),
     ],fordDining);
@@ -200,21 +216,24 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
     if(!isInDorm())feedback=route(choice==='bgr'?krachLawn:story.dorm);
   }
 
-  function canMeetBgrAtKrach(){
-    const week=story?.firstWeek;
-    return week?.bgr==='bgr'&&!week.bgrDone&&!isInDorm()&&near(krachLawn);
+  function meetChris(where=story.dorm){
+    const line=where===krachLawn?
+      'Hey, we’re in the same BGR group. I live in '+story.dorm+' too. Kylie’s the one with the unicorn sign.':
+      'Hey, I’m Chris. I live down the hall. Our BGR leader is Kylie. Look for her unicorn sign when you get to Krach Lawn.';
+    showScene(bgrGroupmate.name,where,line,[storyButton('See you around',()=>scene.close(),true)]);
   }
 
-  function meetBgrAtKrach(){
-    if(!canMeetBgrAtKrach())return false;
-    roommateScene('Our team lead Taylor is over there. They’re introducing people and asking who wants to get breakfast together tomorrow.',[
-      storyButton('Meet the BGR group',()=>{
-        changeMoveIn(week=>{week.bgrDone=true;});
-        clearRoute();
-        planTomorrow();
-      },true),
-    ],krachLawn);
-    return true;
+  function bookBgrBreakfast(){
+    changeMoveIn(week=>{
+      week.bgrDone=true;
+      week.nextMorning=nextMorningPlans.bgr;
+    });
+    clearRoute();
+    showScene(bgrLeader.name,'Boiler Gold Rush · '+krachLawn,
+      'You found the unicorn! I’ve put you down for breakfast at Ford tomorrow. This is Chris, one of your groupmates. You two live in '+story.dorm+'.',[
+        storyButton('Say hi to Chris',()=>meetChris(krachLawn)),
+        storyButton('Open journal',()=>{scene.close();show();},true),
+      ]);
   }
 
   function nap(){
@@ -235,23 +254,20 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
 
   function planTomorrow(){
     const week=story.firstWeek;
-    if(!week.bgrDone||week.nextMorning)return;
-    const joined=week.bgr==='bgr';
-    roommateScene(joined?
-      'Taylor added us to the group breakfast plan. You can confirm a spot and meet more of the group tomorrow.':
-      'You look more rested. Want to plan an early walk before breakfast? We can see campus while it’s quiet.',[
-      storyButton(joined?'Confirm group breakfast':'Plan the early walk',()=>{
-        changeMoveIn(record=>{record.nextMorning=nextMorningPlans[record.bgr];});
+    if(week.bgr!=='nap'||!week.bgrDone||week.nextMorning)return;
+    roommateScene('You look more rested. Want to plan an early walk before breakfast? We can see campus while it’s quiet.',[
+      storyButton('Plan the early walk',()=>{
+        changeMoveIn(record=>{record.nextMorning=nextMorningPlans.nap;});
         scene.close();
         show();
       },true),
       storyButton('Decide tomorrow',()=>scene.close()),
-    ],joined?krachLawn:story.dorm);
+    ]);
   }
 
   function orientationReady(event){
     return event?.kind==='orientation'&&!isInDorm()&&!isInDining()&&
-      (!event.place||near(event.place))&&(!event.wet||inFountain());
+      (!event.place||near(event.place))&&(!event.wet||inFountain())&&(!event.leader||nearBgrLeader());
   }
 
   function finishOrientation(update,notice=''){
@@ -266,7 +282,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   }
 
   function breakfastIntroductions(){
-    showScene('Taylor','Orientation day 2 · Ford Dining Court',
+    showScene('Kylie','Orientation day 2 · Ford Dining Court',
       'You’ve got a seat with us. Imani is putting together a study group and Jamie wants to check out student clubs. Who do you want to catch up with later?',
       breakfastFriends.map(name=>storyButton('Make plans with '+name,()=>finishOrientation(week=>{week.breakfastFriend=name;}))));
   }
@@ -296,23 +312,23 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
         done(roommates[0].name,'I can use this tower to find my way back now. Let’s swing by CoRec and catch up with the BGR group.','Head to CoRec');
         break;
       case 'credentials':
-        done('BGR check-in','Here’s your name tag and gold wristband. Your team leader is Taylor. You can meet them again out on Krach Lawn.','Collect your name tag and wristband');
+        done('BGR check-in','Here’s your name tag and gold wristband. Your team leader is Kylie. You can meet her again out on Krach Lawn.','Collect your name tag and wristband');
         break;
       case 'team':
-        done('Taylor',week.bgr==='nap'?'Glad you made it. You can join our Traditions Tour tomorrow. We’ll start at the Bell Tower.':
-          'Good to see you again. Tell '+week.breakfastFriend+' we’re starting tomorrow’s Traditions Tour at the Bell Tower.','Join Taylor’s team');
+        done('Kylie',week.bgr==='nap'?'Glad you made it. You can join our Traditions Tour tomorrow. We’ll start at the Bell Tower.':
+          'Good to see you again. Tell '+week.breakfastFriend+' we’re starting tomorrow’s Traditions Tour at the Bell Tower.','Join Kylie’s team');
         break;
       case 'traditions-tower':
-        done('Taylor','If you hear the chimes and can see this tower, you have a good reference point. Our next stop is Memorial Mall.','Continue to Memorial Mall');
+        done('Kylie','If you hear the chimes and can see this tower, you have a good reference point. Our next stop is Memorial Mall.','Continue to Memorial Mall');
         break;
       case 'traditions-mall':
-        done('Taylor','This is Memorial Mall. Look for the markers honoring John Purdue nearby. Before you head off, take a practice walk to your first class building.','Find your classroom');
+        done('Kylie','This is Memorial Mall. Look for the markers honoring John Purdue nearby. Before you head off, take a practice walk to your first class building.','Find your classroom');
         break;
       case 'classroom':
         done('Lecture Locator','This is your preview location for '+firstCourse.title+'. Save the building now so you can find it again when classes start.','Save classroom to your journal');
         break;
       case 'choose-open-house':
-        dialog('Taylor','There are two open houses this afternoon. Which one would you like to visit?',
+        dialog('Kylie','There are two open houses this afternoon. Which one would you like to visit?',
           Object.entries(openHouses).map(([id,house])=>storyButton(house.label,()=>finishOrientation(record=>{record.openHouse=id;}))));
         break;
       case 'open-house': {
@@ -343,7 +359,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
         done('Club organizer',clubActivities[week.club].line,'Save the club meetup');
         break;
       case 'sendoff':
-        done('Taylor','You made it through orientation, '+story.name+'. You know where your first class is, and you’ve got a club meetup in your journal. See you around campus!','Complete orientation');
+        done('Kylie','You made it through orientation, '+story.name+'. You know where your first class is, and you’ve got a club meetup in your journal. See you around campus!','Complete orientation');
         break;
     }
     return true;
@@ -377,6 +393,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   const moveIn={
     progress:()=>story.firstWeek,
     introduce:showRoommateIntro,
+    meetChris,
     nap,
     rememberFordTip(){
       if(!story.firstWeek.fordTip)changeMoveIn(week=>{week.fordTip=true;});
@@ -516,7 +533,6 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
       const bgr=next.kind==='bgr';
       const wantsNap=next.kind==='nap';
       const atFord=canMeetAtFord();
-      const atBgr=canMeetBgrAtKrach();
       const canNap=wantsNap&&inOwnRoom();
       const intro=story.firstWeek.lunch===null&&boxes.length===dormBoxIds.length&&inDorm;
       get('destination').textContent=isOrientation?
@@ -529,11 +545,11 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
             story.firstWeek.fordTip?'Your neighbor’s tip: Ford is on West Stadium Avenue, near Cary Quad. Follow the walking directions.':
               'Follow the walking directions to Ford with '+roommates[0].name+'.';
       }else if(bgr){
-        note=atBgr?'Find Taylor and meet your BGR group.':'Walk to Krach Lawn to meet your orientation group.';
+        note='Find Kylie on Krach Lawn. Look for the unicorn sign above the crowd, then talk to her to reserve breakfast.';
       }else if(wantsNap){
         note=inDorm?'Head to your own room and rest by the bed.':'Return to your dorm to take a nap.';
       }else if(next.kind==='plan'){
-        note=story.firstWeek.bgr==='bgr'?'You met Taylor and can join the BGR group for breakfast.':'You rested and can plan a quiet early walk with your roommate.';
+        note='You rested and can plan a quiet early walk with your roommate.';
       }else if(isOrientation){
         note=next.note;
       }else if(next.kind==='orientation-done'){
@@ -547,14 +563,14 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
       }
       get('notes').textContent=note;
       const orientReady=orientationReady(next);
-      const needsTravel=isOrientation?!near(next.place):(lunch&&!atFord)||(bgr&&!atBgr)||wantsNap;
+      const needsTravel=isOrientation?!near(next.place):(lunch&&!atFord)||(bgr&&!near(krachLawn))||wantsNap;
       const showTravel=Boolean(next.place)&&!inside&&needsTravel;
       get('travel').hidden=!showTravel;
       get('warp').hidden=false;
       quiz.hidden=true;
       const action=get('action');
-      action.hidden=!(orientReady||intro||atFord||atBgr||canNap||next.kind==='plan'||next.kind==='after-lunch');
-      action.textContent=orientReady?next.action:atFord?'Enter Ford with '+roommates[0].name:atBgr?'Meet your team at Krach Lawn':
+      action.hidden=!(orientReady||intro||atFord||canNap||next.kind==='plan'||next.kind==='after-lunch');
+      action.textContent=orientReady?next.action:atFord?'Enter Ford with '+roommates[0].name:
         canNap?'Take a nap':next.kind==='plan'?'Plan tomorrow':'Talk to '+roommates[0].name;
       renderChapters();
       syncHint();
@@ -630,7 +646,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   };
   get('action').onclick=()=>{
     if(story?.firstWeek){
-      const actions={lunch:meetAtFord,'after-lunch':afterLunch,bgr:meetBgrAtKrach,nap,plan:planTomorrow,orientation:()=>attendOrientation(next),'move-in':showRoommateIntro};
+      const actions={lunch:meetAtFord,'after-lunch':afterLunch,nap,plan:planTomorrow,orientation:()=>attendOrientation(next),'move-in':showRoommateIntro};
       actions[next?.kind]?.();
       return;
     }
@@ -649,10 +665,10 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   return {
     talkToBgrStudent,
     get showBgrCrowd(){return fordMeals.includes(story?.firstWeek?.lunch);},
+    get showBgrTeam(){return story?.firstWeek?.bgr==='bgr'||Boolean(story?.firstWeek?.nextMorning);},
     get outingRoommate(){return roommateIsFollowing(story?.firstWeek)?roommates[0]:null;},
     get outingAction(){
       if(canMeetAtFord())return {label:'Enter Ford with '+roommates[0].name,run:meetAtFord};
-      if(canMeetBgrAtKrach())return {label:'Meet your team at Krach Lawn',run:meetBgrAtKrach};
       if(!story?.firstWeek?.nextMorning)return null;
       const event=objective(story,schedule);
       return orientationReady(event)?{label:event.action,run:()=>attendOrientation(event)}:null;

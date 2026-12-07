@@ -2,7 +2,7 @@ import * as T from 'three';
 import { landmarkBuilder } from './landmark-builder.js';
 import { person } from './people.js';
 import { storyCompanion } from './story-companion.js';
-import { breakfastStations } from './story-orientation.js';
+import { bgrGroupmate, bgrLeader, breakfastStations } from './story-orientation.js';
 import { fordMenuDate, fordStations } from './story-ford-menu.js';
 
 export function createStoryDining({avatar,roommate,chooseFood,leave,breakfast=false}){
@@ -87,8 +87,8 @@ export function createStoryDining({avatar,roommate,chooseFood,leave,breakfast=fa
   const actor=person(roommate.jacket,roommate.skin,roommate.style);
   interior.add(actor.model,avatar.model);
   const group=breakfast?[
-    ['#c5a153','#ce9c74',12,-5.28,.86,Math.PI],
-    ['#665286','#764834',19,-3.92,.86,Math.PI],
+    [bgrLeader.jacket,bgrLeader.skin,bgrLeader.style,-5.28,.86,Math.PI],
+    [bgrGroupmate.jacket,bgrGroupmate.skin,bgrGroupmate.style,-3.92,.86,Math.PI],
     ['#385b6d','#ba876c',5,-5.28,-.76,0],
   ].map(([jacket,skin,style,x,z,yaw])=>{
     const student=person(jacket,skin,style);
@@ -198,7 +198,7 @@ export function createStoryDining({avatar,roommate,chooseFood,leave,breakfast=fa
     if(action)label.textContent=action.label;
     const status=phase==='eat'?'Having '+meal+' with '+company+'…':
       eaten?'Breakfast finished. Head to the door to leave together.':
-        tray?tray+' is on your tray. '+(breakfast?'Find Taylor’s table on the left.':'Head to the door to leave together.'):
+        tray?tray+' is on your tray. '+(breakfast?'Find Kylie’s table on the left.':'Head to the door to leave together.'):
           'Walk up to a serving counter to choose '+meal+'.';
     if(message.textContent!==status)message.textContent=status;
     const aspect=renderer.domElement.width/Math.max(1,renderer.domElement.height),height=Math.max(9.2,12/aspect);

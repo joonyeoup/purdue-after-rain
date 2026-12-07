@@ -6,6 +6,9 @@ export const orientationSources=[
   ['2026 Memorial Union events','https://www.purdue.edu/operations/pmu/calendar/month/2026-08/'],
   ['2026 AAARCC events','https://purdue.edu/aaarcc/events/index.php'],
 ];
+export const bgrLeader={name:'Kylie',jacket:'#ceaf4c',skin:'#c88d72',style:14};
+export const bgrGroupmate={name:'Chris',jacket:'#368c76',skin:'#9c6851',style:11};
+
 export const breakfastStations=[
   {name:'Hot Breakfast',items:['Scrambled eggs and potatoes','Pancakes and maple syrup'],color:'#ab6249'},
   {name:'Fruit and Yogurt',items:['Yogurt with berries','Fresh fruit bowl'],color:'#87669b'},
@@ -33,7 +36,7 @@ export const clubActivities={
 const morning={
   bgr:[
     {id:'breakfast',day:2,label:'BGR group breakfast',place:'Ford Dining Court',
-      note:'Take your roommate to Ford, choose breakfast, and sit with Taylor’s group.',action:'Enter Ford for group breakfast'},
+      note:'Take your roommate to Ford, choose breakfast, and sit with Kylie’s group.',action:'Enter Ford for group breakfast'},
   ],
   nap:[
     {id:'early-walk',day:2,label:'Early campus walk',place:'Sinninger Pond',
@@ -45,10 +48,10 @@ const morning={
 const program=[
   {id:'credentials',day:2,label:'Pick up your BGR credentials',place:'CoRec',
     note:'Visit the CoRec check-in desk for your name tag and team wristband.',action:'Check in at CoRec'},
-  {id:'team',day:2,label:'Meet your team at Krach Lawn',place:'Krach Lawn',
-    note:'Find Taylor and hear where your orientation group is headed next.',action:'Talk to Taylor'},
+  {id:'team',day:2,label:'Check in with Kylie',place:'Krach Lawn',leader:true,
+    note:'Look for the unicorn beacon and ask Kylie where the group is headed next.',action:'Check in with Kylie'},
   {id:'traditions-tower',day:3,label:'Traditions Tour · Bell Tower',place:'Purdue Bell Tower',
-    note:'Follow your team to the Bell Tower and ask Taylor about the campus tradition.',action:'Meet the tour at the Bell Tower'},
+    note:'Follow your team to the Bell Tower and ask Kylie about the campus tradition.',action:'Meet the tour at the Bell Tower'},
   {id:'traditions-mall',day:3,label:'Traditions Tour · Memorial Mall',place:'Memorial Mall',
     note:'Walk to Memorial Mall for the second stop on the tour.',action:'Finish the Traditions Tour'},
   {id:'classroom',day:3,label:'Find your first classroom',
@@ -65,8 +68,8 @@ const program=[
   {id:'fair',day:5,label:'B-Involved Fair',place:'Memorial Mall',
     note:'Talk to the club tables and choose one follow-up meetup.',action:'Visit the club tables'},
   {id:'club',day:5},
-  {id:'sendoff',day:5,label:'Boiler Gold Rush send-off',place:'Krach Lawn',
-    note:'Find Taylor at Krach Lawn to wrap up orientation.',action:'Go to the BGR send-off'},
+  {id:'sendoff',day:5,label:'Boiler Gold Rush send-off',place:'Krach Lawn',leader:true,
+    note:'Find Kylie by the unicorn beacon at Krach Lawn to wrap up orientation.',action:'Go to the BGR send-off'},
 ];
 
 export function orientationSchedule(week,classroom){

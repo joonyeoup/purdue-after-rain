@@ -78,7 +78,7 @@ export function chapterOneBeat(story,classroom){
       return event?{...event,kind:'orientation'}:{label:'Orientation complete',kind:'orientation-done'};
     }
     if(week.bgrDone)return {label:'Plan tomorrow',place:story.dorm,kind:'plan'};
-    if(week.bgr==='bgr')return {label:'Go to Boiler Gold Rush',place:krachLawn,kind:'bgr'};
+    if(week.bgr==='bgr')return {label:'Find Kylie on Krach Lawn',place:krachLawn,kind:'bgr'};
     if(week.bgr==='nap')return {label:'Head back to your dorm for a nap',place:story.dorm,kind:'nap'};
     return {label:'Decide what to do after lunch',place:fordDining,kind:'after-lunch'};
   }

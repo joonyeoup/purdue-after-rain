@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { person } from './people.js';
+import { bgrLeader,bgrGroupmate } from './story-orientation.js';
 
 const centers=[
   [-640,57],[-633,73],[-624,62],[-620,81],[-609,55],
@@ -23,6 +25,61 @@ const conversations=[
 const jackets=['#c3a258','#424956','#60788b','#a15e54','#677d62','#ccbaa6','#72607e','#763f4b'];
 const skins=['#e5b498','#be886c','#92614d','#6d4336','#d19977','#a97757'];
 const trousers=['#45474d','#455770','#877767','#33383b','#666b62'];
+
+function unicornBeacon(){
+  const sign=new T.Group();
+  sign.name='Unicorn beacon';
+  const pole=new T.Mesh(new T.CylinderGeometry(.031,.031,3.25,8),new T.MeshLambertMaterial({color:'#b49a62'}));
+  pole.position.y=1.625;
+  sign.add(pole);
+
+  const board=document.createElement('canvas');
+  board.width=board.height=256;
+  const ctx=board.getContext('2d');
+  ctx.lineJoin=ctx.lineCap='round';
+  function cutout(fill,outline,draw){
+    ctx.beginPath();
+    draw(ctx);
+    ctx.closePath();
+    ctx.fillStyle=fill;
+    ctx.fill();
+    ctx.strokeStyle=outline;
+    ctx.lineWidth=7;
+    ctx.stroke();
+  }
+  cutout('#ad91ee','#282036',p=>{
+    p.moveTo(171,65);p.bezierCurveTo(225,63,240,116,206,151);
+    p.quadraticCurveTo(224,153,215,187);p.quadraticCurveTo(214,211,227,225);
+    p.bezierCurveTo(177,238,120,210,124,165);p.lineTo(145,93);
+  });
+  cutout('#f9f5ff','#282036',p=>{
+    p.moveTo(146,80);p.quadraticCurveTo(154,30,177,33);p.lineTo(176,76);
+    p.bezierCurveTo(205,103,187,148,175,168);p.lineTo(186,213);
+    p.bezierCurveTo(155,219,124,208,114,186);p.lineTo(119,148);
+    p.quadraticCurveTo(92,153,76,163);p.quadraticCurveTo(48,165,43,139);
+    p.quadraticCurveTo(39,125,54,110);p.lineTo(106,67);p.quadraticCurveTo(128,58,146,80);
+  });
+  cutout('#f5c956','#282036',p=>{
+    p.moveTo(102,78);p.lineTo(61,12);p.quadraticCurveTo(101,28,125,73);
+  });
+  ctx.strokeStyle='#bc823e';ctx.lineWidth=4;
+  for(const [x,y] of [[78,34],[89,49],[99,64]]){
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+10,y-9);ctx.stroke();
+  }
+  ctx.fillStyle='#30263a';
+  for(const [x,y,r] of [[119,103,8],[58,133,4]]){
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  }
+  ctx.fillStyle='#eb9ec6';
+  ctx.beginPath();ctx.ellipse(105,127,14,8,0,0,Math.PI*2);ctx.fill();
+  const texture=new T.CanvasTexture(board);
+  texture.colorSpace=T.SRGBColorSpace;
+  const cutoutPanel=new T.Mesh(new T.PlaneGeometry(1.7,1.7),
+    new T.MeshBasicMaterial({map:texture,alphaTest:.5,side:T.DoubleSide}));
+  cutoutPanel.position.y=3.48;
+  sign.add(cutoutPanel);
+  return sign;
+}
 
 export function createStoryBgrCrowd(ground){
   const model=new T.Group();
@@ -71,15 +128,40 @@ export function createStoryBgrCrowd(ground){
     [0,1.55,0,.135,.162,.132,skins],
     [0,1.64,-.029,.141,.105,.131,['#272329','#573829','#221e1c','#a38768']],
   ]);
+  const team=new T.Group();
+  team.visible=false;
+  model.add(team);
+  const groupmates=[
+    {...bgrLeader,role:'leader',x:-604,z:65.5,yaw:-2.22},
+    {...bgrGroupmate,role:'groupmate',x:-602.5,z:64.65,yaw:-2.32},
+  ].map(profile=>{
+    const {x,z,jacket,skin,style,yaw}=profile;
+    const y=ground(x,z)+.04;
+    const actor=person(jacket,skin,style);
+    actor.model.position.set(x,y,z);
+    actor.model.rotation.y=yaw;
+    actor.pose(0,false);
+    team.add(actor.model);
+    return {...profile,y};
+  });
+  const leader=groupmates[0];
+  const participants=[...students,...groupmates];
+  const beacon=unicornBeacon();
+  beacon.position.set(leader.x-.52,leader.y,leader.z+.06);
+  beacon.rotation.y=leader.yaw;
+  team.add(beacon);
+  const distanceSquared=(student,position)=>(student.x-position.x)**2+(student.y-position.y)**2+(student.z-position.z)**2;
   function nearby(position){
     if(!model.visible)return null;
     let nearest=null,distance=3.5**2;
-    for(const student of students){
-      const d=(student.x-position.x)**2+(student.y-position.y)**2+(student.z-position.z)**2;
+    const candidates=team.visible?participants:students;
+    for(const student of candidates){
+      const d=distanceSquared(student,position);
       if(d<distance){nearest=student;distance=d;}
     }
     return nearest;
   }
   const onLawn=({x,z})=>x>-661&&x<-561&&z>38&&z<91;
-  return {model,nearby,onLawn,students};
+  return {model,team,nearby,onLawn,students,groupmates,
+    nearLeader:position=>model.visible&&team.visible&&distanceSquared(leader,position)<3.5**2};
 }
