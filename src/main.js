@@ -1,3 +1,4 @@
+import { createTacoTruck,tacoPlace } from './taco-truck.js';
 import { ampmDoorPoint, buildAmpmInterior } from './landmarks/ampm-interior.js';
 import { campusFires } from './bonfires.js';
 import { paintEditor, sprayPaint } from './spray-paint.js';
@@ -318,6 +319,10 @@ async function boot(){
   const fountainRun=createFountainRun(scene,world);
   const pondInteract=createPondInteract(world,fountainRun);
   const neighborhood=neighborhoodScenes(scene,world,finishMaterial);
+  const tacoTruck=createTacoTruck(scene,world,meal=>{
+    worldNotice('You picked up '+meal.toLowerCase()+' from Marisol.');
+    if(import.meta.env?.STORY!==false)story?.serveTacos(meal);
+  });
   const lazyWoodStreetFootball=lazy.register({name:'woodStreetFootball',x:395,z:760,radius:420,paintableGroup:false,build:s=>buildWoodStreetFootball(s,world)});
   const woodStreetFootball={
     update:(...a)=>lazyWoodStreetFootball.update(...a),
@@ -550,7 +555,8 @@ async function boot(){
   $('#settings-character').addEventListener('click',openCharacterStudio);
   const savedTimeRaw=localStorage.getItem('purdue-time');
   const savedTime=savedTimeRaw!==null&&Number.isFinite(Number(savedTimeRaw))?T.MathUtils.clamp(Number(savedTimeRaw),0,23.99):null;
-  const sessionClockShift=(12.5-campusHour(Date.now())+24)%24;
+  let storyClockRunning=false;
+  let sessionClockShift=(12.5-campusHour(Date.now())+24)%24;
   const runningClock=wall=>online.enabled?campusHour(wall):(campusHour(wall)+sessionClockShift)%24;
   let playing=false,yaw=0,pitch=-.08,walking=0,clock=savedTime??runningClock(Date.now()),grounded=false,touchWebHeld=false,jump=false;
   let clockPreview=savedTime, weather=campusWeather(), weatherOverride=null, nextClimate=0;
@@ -719,6 +725,7 @@ async function boot(){
   $('#nav-stop').addEventListener('click',()=>{fountainRun.clearGuideOwnership();guide.clear();nextHud=0;});
   function blocked(x,z,y){
     if(indoorRoom)return indoorRoom.blocked(x,z);
+    if(tacoTruck.blocks(x,z,y))return true;
     const b=world.buildingAt(x,z,y+1.58);
     return b&&y<b.top-.1;
   }
@@ -1484,7 +1491,7 @@ async function boot(){
   }
   function climate(){
     const wall=online.whoseTime();
-    clock=clockPreview??(liveWeather.enabled?liveWeather.hour():runningClock(wall));
+    clock=clockPreview??(liveWeather.enabled&&!storyClockRunning?liveWeather.hour():runningClock(wall));
     if(runtime>=nextClimate){
       nextClimate=runtime+.12;
       weather=weatherOverride??liveWeather.weather()??campusWeather(wall);
@@ -2037,6 +2044,7 @@ async function boot(){
     squirrels.update(runtime,position,playing&&!story?.active&&!indoors,reducedMotion);
     fountainRun.update(dt,runtime,position,velocity,grounded,{playing,indoors,bus:Boolean(bus),storyActive:Boolean(story?.active),soundEnabled:soundSetting.checked,worldNotice,guide});
     deliveries.update(dt,position,playing&&!indoors);
+    tacoTruck.update(clock,position,playing&&!indoors&&!riding&&!bus&&!anchor&&!isCaught()&&!policeChase);
     traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);woodStreetFootball.update(dt,runtime,camera.position,position,yaw,canUseFootball(),worldNotice);
     if(playing&&woodStreetFootball.dieStatus(position).active)syncDieHud();
     lazy.updateProximity(camera.position.x,camera.position.z,{maxBuilds:touch?1:2});
@@ -2094,6 +2102,7 @@ async function boot(){
     ]);
     makeLectureRoom=lectureRoom;
     const storyPlaces=new Map(poi.map(place=>[place.name,place]));
+    storyPlaces.set(tacoPlace.name,tacoPlace);
     storyPlaces.set('Meredith South',{
       name:'Meredith South',x:-796.8,z:333.7,arrival:[-796.8,352,-.04],approach:[-796.8,352],
     });
@@ -2177,6 +2186,15 @@ async function boot(){
       isInDorm:()=>Boolean(storyDorm?.active),
       isInDining:()=>Boolean(storyDining?.active),
       inOwnRoom:()=>Boolean(storyDorm?.inOwnRoom),
+      wakeAtTen(){
+        storyClockRunning=true;
+        sessionClockShift=(22-campusHour(online.whoseTime())+24)%24;
+        clockPreview=null;
+        clock=22;
+        nextClimate=-1;
+        nextHud=0;
+        syncTimeUI();
+      },
       nearBgrLeader:()=>bgrCrowd?.nearLeader(position)??false,
       inFountain:()=>fountainRun.inWaterAt(position.x,position.z)&&position.y<=fountainRun.floorAt(position.x,position.z)+.5,
       enterFord(roommate,chooseFood,finished,breakfast){
@@ -2192,6 +2210,7 @@ async function boot(){
         }});
       },
       start(dorm,major,roommates,moveIn){
+        storyClockRunning=false;
         clearCompanion();
         outingButton.hidden=true;
         onlineSetting.checked=false;onlineSetting.disabled=true;online.setEnabled(false);

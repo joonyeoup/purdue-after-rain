@@ -1,3 +1,4 @@
+import { tacoMenu,tacoPlace } from './taco-truck.js';
 import { orientationSchedule,validOrientation } from './story-orientation.js';
 import { fordStations } from './story-ford-menu.js';
 import { storyDormProfile } from './story-dorm-floors.js';
@@ -39,7 +40,7 @@ export function roommatesFor(gender,dorm){
 }
 
 export function newFirstWeek(){
-  return {boxes:[],hallChoice:null,visited:[],roommateIntro:null,fordTip:false,lunch:null,bgr:null,bgrDone:false,nextMorning:null,
+  return {boxes:[],hallChoice:null,visited:[],roommateIntro:null,fordTip:false,lunch:null,bgr:null,bgrDone:false,nextMorning:null,tacoDinner:null,
     orientationStep:0,openHouse:null,club:null,breakfastMeal:null,breakfastFriend:null};
 }
 
@@ -60,7 +61,8 @@ export function validFirstWeek(week){
       !!intro&&week.hallChoice!==null&&(week.lunch==='accepted'||fordMeals.includes(week.lunch))
     ))&&[null,'bgr','nap'].includes(week.bgr)&&typeof week.bgrDone==='boolean'&&
     (week.bgr===null||fordMeals.includes(week.lunch))&&(!week.bgrDone||week.bgr!==null)&&
-    (week.nextMorning===null||(week.bgrDone&&week.nextMorning===nextMorningPlans[week.bgr]))&&validOrientation(week);
+    (week.nextMorning===null||(week.bgrDone&&week.nextMorning===nextMorningPlans[week.bgr]))&&
+    (week.tacoDinner===null||(week.bgr==='nap'&&week.bgrDone&&tacoMenu.includes(week.tacoDinner)))&&validOrientation(week);
 }
 
 export function roommateIsFollowing(week){
@@ -77,6 +79,7 @@ export function chapterOneBeat(story,classroom){
       const event=orientationSchedule(week,classroom)[week.orientationStep];
       return event?{...event,kind:'orientation'}:{label:'Orientation complete',kind:'orientation-done'};
     }
+    if(week.bgr==='nap'&&week.bgrDone&&!week.tacoDinner)return {label:'Get dinner at the taco truck',place:tacoPlace.name,kind:'tacos'};
     if(week.bgrDone)return {label:'Plan tomorrow',place:story.dorm,kind:'plan'};
     if(week.bgr==='bgr')return {label:'Find Kylie on Krach Lawn',place:krachLawn,kind:'bgr'};
     if(week.bgr==='nap')return {label:'Head back to your dorm for a nap',place:story.dorm,kind:'nap'};

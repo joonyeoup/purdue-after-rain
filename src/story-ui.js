@@ -6,7 +6,7 @@ import { chapterCount, completeObjective, creditsToGraduate, curriculum, genders
 import { dormBoxIds, dormsFor, fordDining, fordMeals, housingSource, krachLawn, neighborRoomIds, nextMorningPlans, reasonsForPurdue, roommateIsFollowing, roommatesFor }
   from './story-chapter-one.js';
 
-export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,isInDining,inOwnRoom,inFountain,nearBgrLeader,enterFord}){
+export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,isInDining,inOwnRoom,inFountain,nearBgrLeader,wakeAtTen,enterFord}){
   const get=id=>document.getElementById('story-'+id);
   const setup=get('setup'),journal=get('journal'),profile=get('profile'),quiz=get('quiz');
   const resume=get('resume'), resumeGender=resume.elements.gender;
@@ -48,6 +48,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
     get('button').hidden=hint.hidden=false;
     roommates=story.firstWeek?roommatesFor(story.gender,story.dorm):[];
     start(story.dorm,story.major,roommates,story.firstWeek?moveIn:null);
+    if(objective(story,schedule)?.kind==='tacos')wakeAtTen();
     syncHint();
   }
   function changeMoveIn(change){
@@ -252,17 +253,26 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   function nap(){
     const week=story.firstWeek;
     if(week.bgr!=='nap'||week.bgrDone||!inOwnRoom())return;
-    roommateScene('Get some rest. We can do a quiet walk tomorrow before campus gets busy.',[
+    roommateScene('Rest for a bit. We can head out again when you wake up.',[
       storyButton('Take a nap',()=>{
-        roommateScene('A little later, you wake up rested. Your roommate has an idea for tomorrow morning.',[
+        roommateScene('You wake up at 10:00 p.m. You slept through dinner, and you’re hungry. The taco truck outside Harry’s just opened.',[
           storyButton('Wake up',()=>{
             changeMoveIn(record=>{record.bgrDone=true;});
             clearRoute();
-            planTomorrow();
+            wakeAtTen();
+            scene.close();
+            show();
           },true),
         ]);
       },true),
     ]);
+  }
+
+  function serveTacos(meal){
+    if(!story||objective(story,schedule)?.kind!=='tacos')return;
+    changeMoveIn(week=>{week.tacoDinner=meal;});
+    clearRoute();
+    planTomorrow();
   }
 
   function planTomorrow(){
@@ -560,6 +570,8 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
         note='Find Kylie on Krach Lawn. Look for the unicorn sign above the crowd. Chris will introduce you to Kylie so she can reserve breakfast.';
       }else if(wantsNap){
         note=inDorm?'Head to your own room and rest by the bed.':'Return to your dorm to take a nap.';
+      }else if(next.kind==='tacos'){
+        note='You slept through dinner. Head to the taco truck outside Harry’s and order from Marisol. It opens at 10 p.m. and closes at 2 a.m.';
       }else if(next.kind==='plan'){
         note='You rested and can plan a quiet early walk with your roommate.';
       }else if(isOrientation){
@@ -575,7 +587,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
       }
       get('notes').textContent=note;
       const orientReady=orientationReady(next);
-      const needsTravel=isOrientation?!near(next.place):(lunch&&!atFord)||(bgr&&!near(krachLawn))||wantsNap;
+      const needsTravel=isOrientation?!near(next.place):(lunch&&!atFord)||(bgr&&!near(krachLawn))||wantsNap||(next.kind==='tacos'&&!near(next.place));
       const showTravel=Boolean(next.place)&&!inside&&needsTravel;
       get('travel').hidden=!showTravel;
       get('warp').hidden=false;
@@ -676,6 +688,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   get('warp').onclick=()=>{if(next){travel(next.place);journal.close();}};
   return {
     talkToBgrStudent,
+    serveTacos,
     introduceKylie,
     get needsChrisGreeting(){return !chrisGreeted&&awaitingBgrIntroduction();},
     get showBgrCrowd(){return fordMeals.includes(story?.firstWeek?.lunch);},
@@ -691,7 +704,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
       const week=story?.firstWeek;
       if(week?.lunch==='accepted')feedback=route(fordDining);
       else if(week?.bgr==='bgr'&&!week.bgrDone)feedback=route(krachLawn);
-      else if(week?.nextMorning){
+      else if(week?.nextMorning||(week?.bgr==='nap'&&week.bgrDone&&!week.tacoDinner)){
         const event=objective(story,schedule);
         if(event.place)feedback=route(event.place);
       }
