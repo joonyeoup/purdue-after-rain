@@ -692,6 +692,7 @@ async function boot(){
   function travel(p){
     if(import.meta.env?.STORY!==false){
       partyClimb=null;
+      dismissPartyGreeting?.();
       if(thirdStreetCrowd)thirdStreetCrowd.model.visible=false;
     }
     setIndoors(null);
@@ -1182,7 +1183,7 @@ async function boot(){
     online.setEnabled(true);
   });
   function canSpeakNearby(){
-    return playing&&!indoors&&!paintDialog.open&&!story?.modal&&grounded&&!riding&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&!slayterSled()?.active()&&
+    return playing&&!indoors&&!paintDialog.open&&!story?.modal&&(import.meta.env?.STORY===false||!partyDrink)&&grounded&&!riding&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&!slayterSled()?.active()&&
       !dialogMap.open&&!settings.open&&!chatDialog.open&&!studentDialog.open&&!canAcceptAmpmOffer();
   }
   function canApproachEarhartLuke(){
@@ -1624,9 +1625,11 @@ async function boot(){
       velocity.addScaledVector(look,8);
     }
     sprinting=!crouching&&(pressed.has('ShiftLeft')||pressed.has('ShiftRight')||Math.hypot(stick.x,stick.z)>=.94);
-    const speed=(crouching?1.8:sprinting?11.5:4.2)*(grounded&&!indoors&&fountainRun.inWaterAt(position.x,position.z)?.90:1);
+    const dizzy=import.meta.env?.STORY!==false?partyDizziness:0;
+    const speed=(crouching?1.8:sprinting?11.5:4.2)*(1-dizzy*.42)*(grounded&&!indoors&&fountainRun.inWaterAt(position.x,position.z)?.90:1);
     const limit=Math.max(1,Math.hypot(forward,strafe));
     aim.set((look.x*forward-look.z*strafe)/limit,0,(look.z*forward+look.x*strafe)/limit);
+    if(dizzy&&!reducedMotion)aim.applyAxisAngle(T.Object3D.DEFAULT_UP,Math.sin(runtime*3.1)*dizzy*.34);
     if(grounded&&!anchor){
       velocity.x=T.MathUtils.lerp(velocity.x,aim.x*speed,Math.min(1,dt*11));
       velocity.z=T.MathUtils.lerp(velocity.z,aim.z*speed,Math.min(1,dt*11));
@@ -1993,6 +1996,7 @@ async function boot(){
     }
     snowHit=Math.max(0,snowHit-dt);
     avatar.model.rotation.z=(reducedMotion?0:Math.sin(snowHit*14)*snowHit*.19)+(riding?scooterLean*.75:0);
+    if(import.meta.env?.STORY!==false&&!reducedMotion)avatar.model.rotation.z+=Math.sin(runtime*3.1)*partyDizziness*.16;
     projectiles.update(dt);
     if((chaseSetting.checked||bellTowerCurse)&&!indoors){
       pete.update(dt,position,yaw,!!bus);
@@ -2001,7 +2005,9 @@ async function boot(){
   }
   let drawLecture,makeLectureRoom,storyDorm,storyDining,nearStoryDorm,updateStoryOutingButton,updateStoryCompanion,updateBgrCrowd,nearbyBgrStudent,bgrCrowd;
   let updateThirdStreetParty,nearbyPartyGuest,thirdStreetCrowd,partyClimb,stepPartyClimb;
+  let partyDrink,stepPartyDrink,dismissPartyGreeting,partyDizziness=0;
   function enterStoryDorm(fromOutside=false){
+    dismissPartyGreeting?.();
     document.exitPointerLock?.();
     clear();resetEmotes();
     velocity.set(0,0,0);
@@ -2009,6 +2015,7 @@ async function boot(){
   }
   function render(dt){
     if(contextLost)return;
+    if(import.meta.env?.STORY!==false&&partyDrink&&stepPartyDrink(dt))return;
     if(import.meta.env?.STORY!==false&&(storyDorm?.active||storyDining?.active)){
       const room=storyDining?.active?storyDining:storyDorm;
       const forward=Number(pressed.has('KeyW')||pressed.has('ArrowUp'))-Number(pressed.has('KeyS')||pressed.has('ArrowDown'))-stick.z;
@@ -2071,6 +2078,7 @@ async function boot(){
     updatePrecipitation(indoors?{kind:'clear',strength:0}:weather,camera,runtime,1-world.evening.value,tier);
     aircraft.update(dt,runtime,camera.position,evening,weather,tier,indoors);
     if(import.meta.env?.STORY!==false){
+      if(partyDizziness&&!reducedMotion)camera.rotateZ(partyDizziness*(Math.sin(runtime*2.6)*.10+Math.sin(runtime*4.1)*.045));
       updateStoryCompanion?.(dt);
       updateBgrCrowd?.();
       updateThirdStreetParty?.();
@@ -2155,6 +2163,57 @@ async function boot(){
     };
     nearbyBgrStudent=()=>canSpeakNearby()&&!photoMode.active&&!policeChase?bgrCrowd?.nearby(position):null;
     const partyPlace=storyPlaces.get(thirdStreetParty);
+    const greetingPanel=$('#story-party-greeting'),greetingLine=$('#story-party-line');
+    const dizzyOverlay=$('#story-party-dizzy'),dizzyStatus=$('#story-party-status');
+    const greetedGuests=new Set();
+    let greeting=null,greetingUntil=0,nextGreeting=0;
+    function dismissGreeting(){
+      greeting=null;
+      greetingPanel.hidden=true;
+      nextGreeting=runtime+2.5;
+    }
+    dismissPartyGreeting=dismissGreeting;
+    $('#story-party-ignore').onclick=dismissGreeting;
+    $('#story-party-talk').onclick=()=>{
+      if(!greeting||!canSpeakNearby()||partyDrink)return;
+      const guest=greeting;
+      dismissGreeting();
+      story.talkToPartyGuest(guest);
+    };
+    function updatePartyGreeting(){
+      if(!thirdStreetCrowd.model.visible||!canSpeakNearby()||partyDrink||partyClimb||photoMode.active||policeChase){
+        if(greeting)dismissGreeting();
+        return;
+      }
+      if(greeting){
+        if(runtime>=greetingUntil||Math.hypot(position.x-greeting.x,position.z-greeting.z)>4)dismissGreeting();
+        return;
+      }
+      if(runtime<nextGreeting)return;
+      greeting=thirdStreetCrowd.nearby(position,guest=>guest.greeting&&!greetedGuests.has(guest));
+      if(!greeting)return;
+      greetedGuests.add(greeting);
+      greetingUntil=runtime+5.3;
+      greetingLine.textContent=greeting.name+' · “'+greeting.greeting+'”';
+      greetingPanel.hidden=false;
+    }
+    stepPartyDrink=dt=>{
+      partyDrink.elapsed+=dt;
+      const progress=Math.min(partyDrink.elapsed/6,1);
+      if(progress>=1){
+        const {finish}=partyDrink;
+        partyDrink=null;
+        partyDizziness=0;
+        dizzyOverlay.hidden=dizzyStatus.hidden=true;
+        finish();
+        return true;
+      }
+      partyDizziness=T.MathUtils.smoothstep(progress,0,.34);
+      const fade=T.MathUtils.smoothstep(progress,.68,.99);
+      dizzyOverlay.style.opacity=String((reducedMotion?.16:.48)*partyDizziness*(1-fade)+fade);
+      dizzyOverlay.style.backgroundColor='rgba(5, 4, 10, '+fade+')';
+      return false;
+    };
     updateThirdStreetParty=()=>{
       const active=playing&&!indoors&&story.partyActive&&distanceTo([partyPlace.x,partyPlace.z])<110;
       if(active&&!thirdStreetCrowd){
@@ -2164,8 +2223,9 @@ async function boot(){
       if(!thirdStreetCrowd)return;
       thirdStreetCrowd.model.visible=active;
       if(active)thirdStreetCrowd.update(runtime);
+      updatePartyGreeting();
     };
-    nearbyPartyGuest=()=>!partyClimb&&canSpeakNearby()&&!photoMode.active&&!policeChase?
+    nearbyPartyGuest=()=>!partyDrink&&!partyClimb&&canSpeakNearby()&&!photoMode.active&&!policeChase?
       thirdStreetCrowd?.nearby(position):null;
     stepPartyClimb=dt=>{
       const {from,to}=partyClimb;
@@ -2247,6 +2307,17 @@ async function boot(){
         travel(storyPlaces.get(dorm));
         enterStoryDorm();
       },
+      startPartyDrink(finish){
+        clear();guide.clear();resetEmotes();
+        velocity.set(0,0,0);
+        document.exitPointerLock?.();
+        dismissGreeting();
+        outingButton.hidden=true;
+        partyDrink={elapsed:0,finish};
+        dizzyOverlay.style.opacity='0';
+        dizzyOverlay.style.backgroundColor='';
+        dizzyOverlay.hidden=dizzyStatus.hidden=false;
+      },
       climbPartyTree([x,z]){
         clear();guide.clear();resetEmotes();
         velocity.set(0,0,0);
@@ -2271,6 +2342,8 @@ async function boot(){
       start(dorm,major,roommates,moveIn){
         storyClockRunning=false;
         clearCompanion();
+        greetedGuests.clear();
+        dismissGreeting();
         outingButton.hidden=true;
         onlineSetting.checked=false;onlineSetting.disabled=true;online.setEnabled(false);
         selectedMajor=majorById(major);settingsMajor.disabled=true;syncMajor();
@@ -2295,7 +2368,7 @@ async function boot(){
       near(name){
         const place=storyPlaces.get(name);
         const point=storyTargets.get(name);
-        if(!place||indoors||!grounded||riding||bus||anchor||isCaught()||policeChase||ampmArrest!==null)return false;
+        if(!place||partyDrink||indoors||!grounded||riding||bus||anchor||isCaught()||policeChase||ampmArrest!==null)return false;
         const arrival=place.arrival||exterior(place);
         return (arrival&&distanceTo(arrival)<24)||(point&&distanceTo(point)<14)||
           (place.approach&&distanceTo(place.approach)<19)||distanceTo([place.x,place.z])<25;
@@ -2370,7 +2443,8 @@ async function boot(){
       storyBgrCrowd:()=>bgrCrowd?.model.visible?bgrCrowd.students:null,
       storyBgrTeam:()=>bgrCrowd?.model.visible&&bgrCrowd.team.visible?bgrCrowd.groupmates:null,
       storyParty:()=>thirdStreetCrowd?.model.visible?
-        {guests:thirdStreetCrowd.guests,bikes:thirdStreetCrowd.bikes,climbing:!!partyClimb}:null,
+        {guests:thirdStreetCrowd.guests,bikes:thirdStreetCrowd.bikes,climbing:!!partyClimb,
+          drinking:!!partyDrink,dizziness:partyDizziness}:null,
       async visual(name,hour,mode='Medium',weatherKind='clear'){
         const [x,z,h,tx,tz,th]=reviewViews[name];
         position.set(x,world.ground(x,z)+.30,z);

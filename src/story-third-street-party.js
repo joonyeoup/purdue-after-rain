@@ -2,12 +2,20 @@ import * as T from 'three';
 import { person } from './people.js';
 import { addStudentBatches } from './story-bgr-crowd.js';
 
-const circles=[
-  [-674,149],[-665,150],[-658,145],[-650,155],[-643,144],
-  [-627,146],[-620,151],[-612,146],[-602,148],
+const crowdRows=[
+  {z:136.2,start:-683,end:-602,spacing:5.3,size:4},
+  {z:141.4,start:-686,end:-592,spacing:4.7,size:5},
+  {z:146.2,start:-684,end:-588,spacing:4.3,size:6},
+  {z:152.7,start:-683,end:-588,spacing:4.7,size:5},
 ];
-const firstNames=['Maya','Caleb','Riley','Nora','Jules','Devin','Sasha','Milo','Priya','Noah','Tess','Jun'];
-const lastNames=['Hayes','Ortiz','Shah','Rivera','Reed','Wong','Bennett','Foster','Ali'];
+const firstNames=['Maya','Caleb','Riley','Nora','Jules','Devin','Sasha','Milo','Priya','Noah','Tess','Jun','Elena','Zane','Amir','Mina','Lina','Luca','Jade','Emery'];
+const lastNames=['Hayes','Ortiz','Shah','Rivera','Reed','Wong','Bennett','Foster','Ali','Kim','Perez','Patel','Bell','Ross','Cole','Nguyen','Kaur','Okafor','Lee','Brooks'];
+const greetings=[
+  'Hey, come hang with us!',
+  'Hey! Is this your first week here too?',
+  'Did you see the bikes up in the trees?',
+  'You just get here? Come meet everybody!',
+];
 const topics=[
   ['Wait, you went to the same high school too?', 'Ask where they’re from', 'A little town near Fort Wayne. I thought I was the only person from there at Purdue.'],
   ['I told my roommate I’d be back in ten minutes. That was an hour ago.', 'Ask if they’re coming out', 'They just texted me asking where the party was. Guess that answers it.'],
@@ -75,15 +83,28 @@ function bicycle(parent,x,y,z,index){
 export function createThirdStreetParty(world){
   const model=new T.Group();
   model.name='Story Third Street party';
-  const students=circles.flatMap(([cx,cz],group)=>Array.from({length:5},(_,slot)=>{
-    const angle=slot*Math.PI*2/5+group*.59;
-    const x=cx+Math.sin(angle)*1.25,z=cz+Math.cos(angle)*1.25;
-    return {
-      name:firstNames[(group*5+slot)%firstNames.length]+' '+lastNames[group],
-      role:'chat',conversation:topics[(group+slot)%topics.length],speaking:slot===group%5,
-      x,y:world.ground(x,z)+.30,z,yaw:angle+Math.PI,
-    };
-  }));
+  const students=[];
+  let group=0;
+  for(const {z:rowZ,start,end,spacing,size} of crowdRows){
+    for(let cx=start;cx<end;cx+=spacing){
+      for(let slot=0;slot<size;slot++){
+        const angle=slot*Math.PI*2/size+group*.59;
+        const radius=(size===6?1.16:.96)+(group%3)*.09;
+        const x=cx+Math.sin(angle)*radius,z=rowZ+Math.cos(angle)*radius+Math.sin(group*1.8)*.46;
+        if(world.buildingAt(x,z)||featured.some(guest=>Math.hypot(x-guest.x,z-guest.z)<1.12)||
+          bikeSites.some(([tx,tz])=>Math.hypot(x-tx,z-tz)<.68))continue;
+        const index=students.length;
+        const speaking=slot===group%size;
+        students.push({
+          name:firstNames[index%firstNames.length]+' '+lastNames[Math.floor(index/firstNames.length)%lastNames.length],
+          role:'chat',conversation:topics[(group+slot)%topics.length],speaking,
+          greeting:speaking?greetings[group%greetings.length]:null,
+          x,y:world.ground(x,z)+.30,z,yaw:angle+Math.PI,
+        });
+      }
+      group++;
+    }
+  }
   const updateConversations=addStudentBatches(model,students,{evening:true});
 
   const actors=featured.map((guest,index)=>{
@@ -117,12 +138,12 @@ export function createThirdStreetParty(world){
   }
   model.add(bulbs);
 
-  function nearby({x,y,z}){
+  function nearby({x,y,z},eligible){
     if(!model.visible)return null;
     let closest=null,range=3.35**2;
     for(const guest of guests){
       const distance=(guest.x-x)**2+(guest.y-y)**2+(guest.z-z)**2;
-      if(distance>=range)continue;
+      if(distance>=range||(eligible&&!eligible(guest)))continue;
       range=distance;
       closest=guest;
     }

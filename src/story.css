@@ -127,3 +127,23 @@ body:is(.story-dorm,.story-dining) #touch{justify-content:flex-start}
 #story-orientation-list [data-status="done"]{color:#b9b1a8}
 #story-orientation-list [aria-current="step"]{color:var(--gold);font-weight:700}
 #story-orientation-sources{font-size:.82rem}
+
+#story-party-greeting{
+  position:absolute;left:50%;bottom:168px;transform:translateX(-50%);pointer-events:auto;
+  width:max-content;max-width:calc(100% - 24px);padding:12px 16px;
+  border:1px solid rgba(223,185,120,.54);border-radius:12px;
+  background:var(--panel-strong);box-shadow:var(--shadow);font-size:.9rem;
+}
+#story-party-line{margin:0 0 8px}
+#story-party-dizzy{
+  position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 12%,#291c36 62%,#09060e 93%);
+}
+#story-party-status{
+  position:absolute;left:50%;bottom:30%;transform:translateX(-50%);pointer-events:none;
+  padding:8px 16px;border-radius:999px;background:var(--panel-strong);color:var(--gold);
+}
+@media(pointer:coarse){
+  #story-party-greeting{bottom:218px}
+  #story-party-greeting button{min-height:44px}
+}

@@ -1124,14 +1124,33 @@ try{
     await storyPage.locator('#story-dorm-interact').getByText('Go outside').click();
     await arrive('Talk to Chris about tonight');
     await seekKylie();
-    await act('Talk to Chris','Yes, let’s go');
+    await act('Talk to Chris','Yes, I’ll check it out');
     await arrive('Find the party on Third Street');
-    await act('Meet Chris on Third Street','Look around');
+    await act('Hang out on Third Street','Look around');
     dialog=storyPage.locator('#story-scene');
-    await storyPage.waitForFunction(()=>campusDebug.storyParty()?.guests.length===48);
+    await storyPage.waitForFunction(()=>campusDebug.storyParty()?.guests.length>=300);
     await storyPage.screenshot({path:'labs/story-third-street-party.png'});
     const party=await storyPage.evaluate(()=>campusDebug.storyParty());
     assert.equal(party.bikes,3);
+    assert.ok(!party.guests.some(({name})=>name==='Chris'));
+    assert.equal(await storyPage.evaluate(()=>campusDebug.storyCompanion()),null);
+    const greeting=storyPage.locator('#story-party-greeting');
+    async function approachGreeter({x,y,z}){
+      await storyPage.evaluate(([x,y,z])=>{
+        campusDebug.setPosition(x,z,y);
+        campusDebug.advance(3);
+      },[x,y,z]);
+      await greeting.waitFor({state:'visible'});
+      assert.equal(await dialog.isVisible(),false);
+    }
+    const greeters=party.guests.filter(guest=>guest.greeting);
+    await approachGreeter(greeters[0]);
+    await greeting.getByRole('button',{name:'Ignore'}).click();
+    await greeting.waitFor({state:'hidden'});
+    await approachGreeter(greeters.at(-1));
+    await greeting.getByRole('button',{name:'Talk',exact:true}).click();
+    await dialog.getByRole('heading',{name:greeters.at(-1).name,exact:true}).waitFor();
+    await dialog.getByRole('button',{name:'Keep walking'}).click();
     async function talkToGuest(guest){
       await storyPage.evaluate(({x,z,y})=>{
         campusDebug.setPosition(x,z,y);
@@ -1148,9 +1167,9 @@ try{
     await talkToGuest(party.guests.find(({role})=>role==='drinks'));
     await dialog.getByRole('button',{name:'No thanks'}).click();
     await talkToGuest(party.guests.find(({role})=>role==='drinks'));
-    await dialog.getByRole('button',{name:'Take a beer'}).click();
-    await dialog.getByText(/We’re heading back to the group/).waitFor();
+    await dialog.getByRole('button',{name:'Take a soda'}).click();
     await dialog.getByRole('button',{name:'Keep walking'}).click();
+    assert.equal(await storyPage.evaluate(()=>campusDebug.storyParty().drinking),false);
     await talkToGuest(party.guests.find(({role})=>role==='climb'));
     const beforeClimb=await storyPage.evaluate(()=>campusDebug.position());
     await dialog.getByRole('button',{name:'Climb the tree'}).click();
@@ -1163,11 +1182,22 @@ try{
     await storyPage.waitForFunction(()=>!campusDebug.storyParty()?.climbing);
     const afterClimb=await storyPage.evaluate(()=>campusDebug.position());
     assert.ok(Math.abs(afterClimb[1]-beforeClimb[1])<.06);
-    await act('Meet Chris on Third Street','Head to bed');
-    await journal.getByRole('heading',{name:'BGR group breakfast'}).waitFor();
-    const acceptedParty=await storyPage.evaluate(key=>JSON.parse(localStorage.getItem(key)).firstWeek,storyKey);
-    assert.equal(acceptedParty.partyChoice,'yes');
-    assert.equal(acceptedParty.partyDone,true);
+    await talkToGuest(party.guests.find(({role})=>role==='drinks'));
+    await dialog.getByRole('button',{name:'Take a beer'}).click();
+    await storyPage.locator('#story-party-status').waitFor();
+    await storyPage.waitForFunction(()=>campusDebug.storyParty()?.dizziness>.5);
+    assert.equal(await storyPage.evaluate(()=>campusDebug.storyParty().drinking),true);
+    await journal.getByRole('heading',{name:'BGR group breakfast'}).waitFor({timeout:18000});
+    const acceptedParty=await storyPage.evaluate(key=>({
+      week:JSON.parse(localStorage.getItem(key)).firstWeek,
+      inDorm:!!campusDebug.storyDorm(),
+      hour:campusDebug.climate().clock,
+    }),storyKey);
+    assert.equal(acceptedParty.week.partyChoice,'yes');
+    assert.equal(acceptedParty.week.partyDone,true);
+    assert.equal(acceptedParty.inDorm,true);
+    assert.ok(acceptedParty.hour>=8&&acceptedParty.hour<8.1);
+    assert.equal(await storyPage.locator('#story-party-status').isVisible(),false);
     assert.equal(await storyPage.evaluate(()=>campusDebug.storyParty()),null);
     await storyPage.evaluate(({key,save})=>{
       save.firstWeek.bgr=null;

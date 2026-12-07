@@ -6,7 +6,7 @@ import { chapterCount, completeObjective, creditsToGraduate, curriculum, genders
 import { dormBoxIds, dormsFor, fordDining, fordMeals, housingSource, krachLawn, neighborRoomIds, nextMorningPlans, reasonsForPurdue, roommateIsFollowing, roommatesFor }
   from './story-chapter-one.js';
 
-export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,isInDining,inOwnRoom,inFountain,nearBgrLeader,setStoryHour,returnToDorm,enterFord,climbPartyTree}){
+export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,isInDining,inOwnRoom,inFountain,nearBgrLeader,setStoryHour,returnToDorm,enterFord,climbPartyTree,startPartyDrink}){
   const get=id=>document.getElementById('story-'+id);
   const setup=get('setup'),journal=get('journal'),profile=get('profile'),quiz=get('quiz');
   const resume=get('resume'), resumeGender=resume.elements.gender;
@@ -262,8 +262,8 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   function inviteToParty(){
     if(!partyReady('party-invite'))return false;
     showScene(bgrGroupmate.name,krachLawn,
-      'I heard something about a party on Third Street tonight. Want to go with me?',[
-        storyButton('Yes, let’s go',()=>{
+      'I heard something about a party on Third Street tonight. Want to check it out? I’m staying here with the group.',[
+        storyButton('Yes, I’ll check it out',()=>{
           changeMoveIn(week=>{week.partyChoice='yes';});
           setStoryHour(21);
           scene.close();
@@ -282,8 +282,8 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
 
   function attendParty(){
     if(!partyReady('party'))return false;
-    showScene(bgrGroupmate.name,'Third Street · That evening',
-      'We found it! Hang out for a bit. People are over by the trees, and I’ll be here whenever you want to head back.',[
+    showScene(story.name,'Third Street · That evening',
+      'The whole block is packed. You can meet a few people or call it a night whenever you’re ready.',[
         storyButton('Look around',()=>scene.close(),true),
         storyButton('Head to bed',()=>finishParty('yes')),
       ]);
@@ -302,7 +302,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
     }else if(role==='drinks'){
       showScene(name,context,'Want something to drink? There’s beer and soda.',[
         storyButton('Take a soda',()=>showScene(name,context,'Here you go. Come hang out with us if you want.',[later()])),
-        storyButton('Take a beer',()=>showScene(name,context,'Here you go. We’re heading back to the group by the trees.',[later()])),
+        storyButton('Take a beer',()=>{leave();startPartyDrink(()=>finishParty('yes'));}),
         storyButton('No thanks',leave),
       ]);
     }else{
@@ -675,7 +675,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
       }
       get('notes').textContent=note;
       const orientReady=orientationReady(next);
-      const eveningAction=partyReady('party-invite')?'Talk to Chris':partyReady('party')?'Meet Chris on Third Street':null;
+      const eveningAction=partyReady('party-invite')?'Talk to Chris':partyReady('party')?'Hang out on Third Street':null;
       const canTravel=['bgr','canes','tacos','party-invite','party','orientation'].includes(next.kind);
       const needsTravel=canTravel?!near(next.place):(lunch&&!atFord)||wantsNap;
       const showTravel=Boolean(next.place)&&!inside&&needsTravel;
@@ -791,7 +791,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
     get outingAction(){
       if(canMeetAtFord())return {label:'Enter Ford with '+roommates[0].name,run:meetAtFord};
       if(partyReady('party-invite'))return {label:'Talk to Chris',run:inviteToParty};
-      if(partyReady('party'))return {label:'Meet Chris on Third Street',run:attendParty};
+      if(partyReady('party'))return {label:'Hang out on Third Street',run:attendParty};
       if(!story?.firstWeek?.nextMorning)return null;
       const event=objective(story,schedule);
       return orientationReady(event)?{label:event.action,run:()=>attendOrientation(event)}:null;

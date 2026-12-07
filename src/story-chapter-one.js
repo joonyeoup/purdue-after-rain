@@ -73,7 +73,7 @@ export function validFirstWeek(week){
 
 export function roommateIsFollowing(week){
   return !!week&&((!week.bgrDone&&(week.lunch==='accepted'||fordMeals.includes(week.lunch)))||
-    (week.nextMorning&&week.orientationStep<(week.bgr==='nap'?2:1)));
+    (week.nextMorning&&(week.partyChoice!=='yes'||week.partyDone)&&week.orientationStep<(week.bgr==='nap'?2:1)));
 }
 
 export function chapterOneBeat(story,classroom){
