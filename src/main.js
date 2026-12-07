@@ -2235,12 +2235,16 @@ async function boot(){
     const photoFlash=$('#story-photo-flash');
     function takePartyPhoto(){
       const photoCamera=camera.clone();
-      photoCamera.position.set(position.x+3.1,position.y+.5,position.z+3.4);
+      photoCamera.position.set(position.x+2.5,position.y+.6,position.z+3.6);
       photoCamera.lookAt(position.x,position.y+1.02,position.z-.3);
-      const fill=scene.children.find(object=>object.isHemisphereLight);
-      const intensity=fill?.intensity;
+      const flash=scene.children.find(object=>object.isDirectionalLight);
+      const intensity=flash?.intensity,lightPosition=flash?.position.clone(),lightTarget=flash?.target.position.clone();
+      if(flash){
+        flash.position.copy(photoCamera.position);
+        flash.target.position.set(position.x,position.y+1,position.z);
+        flash.intensity=2;
+      }
       const wasVisible=avatar.model.visible;
-      if(fill)fill.intensity=Math.max(intensity,.75);
       avatar.model.visible=true;
       try{
         renderer.render(scene,photoCamera);
@@ -2249,7 +2253,11 @@ async function boot(){
         return null;
       }finally{
         avatar.model.visible=wasVisible;
-        if(fill)fill.intensity=intensity;
+        if(flash){
+          flash.position.copy(lightPosition);
+          flash.target.position.copy(lightTarget);
+          flash.intensity=intensity;
+        }
         if(!reducedMotion)photoFlash.animate([{opacity:.55},{opacity:0}],{duration:220});
       }
     }
@@ -2270,7 +2278,7 @@ async function boot(){
       avatar.pose(0,false);
       const stroke=Math.sin(partyClimb.elapsed*10)*.4;
       avatar.gesture(-2.3+stroke,-2.3-stroke,.12,-.12);
-      if(progress>=.335&&!partyClimb.photoNotice){
+      if(progress>=.215&&!partyClimb.photoNotice){
         partyClimb.photoNotice=partyClimb.onPhoto(takePartyPhoto());
       }
     };
