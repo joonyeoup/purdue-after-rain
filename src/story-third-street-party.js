@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { person } from './people.js';
 import { addStudentBatches } from './story-bgr-crowd.js';
+import { footballInvites,partyTopics } from './story-party-dialogue.js';
 
 const crowdRows=[
   {z:136.2,start:-683,end:-602,spacing:5.3,size:4},
@@ -10,24 +11,14 @@ const crowdRows=[
 ];
 const firstNames=['Maya','Caleb','Riley','Nora','Jules','Devin','Sasha','Milo','Priya','Noah','Tess','Jun','Elena','Zane','Amir','Mina','Lina','Luca','Jade','Emery'];
 const lastNames=['Hayes','Ortiz','Shah','Rivera','Reed','Wong','Bennett','Foster','Ali','Kim','Perez','Patel','Bell','Ross','Cole','Nguyen','Kaur','Okafor','Lee','Brooks'];
-const greetings=[
-  'Hey, come hang with us!',
-  'Hey! Is this your first week here too?',
-  'Did you see the bikes up in the trees?',
-  'You just get here? Come meet everybody!',
-];
-const topics=[
-  ['Wait, you went to the same high school too?', 'Ask where they’re from', 'A little town near Fort Wayne. I thought I was the only person from there at Purdue.'],
-  ['I told my roommate I’d be back in ten minutes. That was an hour ago.', 'Ask if they’re coming out', 'They just texted me asking where the party was. Guess that answers it.'],
-  ['We were debating whether we could get to class from here without looking at a map.', 'Ask who won', 'Nobody. We couldn’t even agree which direction the Bell Tower was.'],
-  ['A few of us are throwing a football at the West Wood lot tomorrow. Want to join after breakfast?', 'Join tomorrow’s football catch', 'See you at the West Wood Football Lot after breakfast. We’ll throw you a pass.'],
-  ['Three people have asked me how the bikes got up there. I just got here.', 'Look up at the bikes', 'At this point I’m waiting for someone to claim one of them.'],
-  ['We heard this was a block party, so we just followed the noise from the dorm.', 'Ask who called it a block party', 'Our neighbor did. He’s been on campus for one day and already knows everybody.'],
-];
 const featured=[
   {name:'Avery',role:'climb',x:-638.3,z:150.65,yaw:.45,jacket:'#b96248',skin:'#ba8265'},
-  {name:'Jordan',role:'drinks',x:-632,z:146.3,yaw:.13,jacket:'#386e76',skin:'#87533e'},
-  {name:'Sofia',role:'drinks',x:-618.8,z:147.9,yaw:-1.15,jacket:'#8d5569',skin:'#d49a78'},
+  {name:'Jordan',role:'drinks',x:-632,z:146.3,yaw:.13,jacket:'#386e76',skin:'#87533e',
+    line:'I’m taking a breather by the lights. Want a beer or a soda while you’re here?',
+    question:'How do you know everyone?',reply:'I don’t. I started the night knowing one person, and they introduced me to the next three.'},
+  {name:'Sofia',role:'drinks',x:-618.8,z:147.9,yaw:-1.15,jacket:'#8d5569',skin:'#d49a78',
+    line:'The cooler’s still cold. Help yourself if you want a beer or a soda.',
+    question:'Are you heading out soon?',reply:'After I find my roommate. Last I saw, she was investigating the bikes.'},
 ];
 const bikeColors=['#ee5936','#63d9dc','#f2c856'];
 const bikeSites=[[-639,148.6],[-645.6,147.8],[-654.4,151]];
@@ -95,10 +86,13 @@ export function createThirdStreetParty(world){
           bikeSites.some(([tx,tz])=>Math.hypot(x-tx,z-tz)<.68))continue;
         const index=students.length;
         const speaking=slot===group%size;
+        const invite=slot===2&&group%13===0;
+        const conversation=partyTopics[(group*7+slot*5)%partyTopics.length];
         students.push({
           name:firstNames[index%firstNames.length]+' '+lastNames[Math.floor(index/firstNames.length)%lastNames.length],
-          role:(group+slot)%topics.length===3?'pickup':'chat',conversation:topics[(group+slot)%topics.length],speaking,
-          greeting:speaking?greetings[group%greetings.length]:null,
+          role:invite?'pickup':'chat',conversation,speaking,
+          invitation:invite?footballInvites[Math.floor(group/13)%footballInvites.length]:null,
+          greeting:invite?'Are you free after breakfast tomorrow?':speaking?conversation.greeting:null,
           x,y:world.ground(x,z)+.30,z,yaw:angle+Math.PI,
         });
       }

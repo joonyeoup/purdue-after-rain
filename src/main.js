@@ -864,6 +864,9 @@ async function boot(){
     if(acted){if(woodStreetFootball.status(position).joined)passport.earn('west-wood');nextHud=0;}
     return acted;
   }
+  function footballNotice(message){
+    worldNotice(import.meta.env?.STORY!==false&&story?.active?message.replace('press X to throw','press X to pass'):message);
+  }
   function throwFootball(){
     if(!canUseFootball())return false;
     const acted=woodStreetFootball.throwFromPlayer(position,yaw,worldNotice);
@@ -1889,9 +1892,16 @@ async function boot(){
     const fb=canUseFootball()?woodStreetFootball.status(position):{near:false,joined:false,hasBall:false,targetName:null,streak:0};
     const die=canUseFootball()?woodStreetFootball.dieStatus(position):{near:false,active:false};
     footballJoinButton.hidden=!(fb.near||fb.joined)||die.active;
-    if(!footballJoinButton.hidden)footballJoinButton.firstChild.textContent=fb.joined?'Leave football catch ':'Join football catch ';
+    const playingStory=import.meta.env?.STORY!==false&&story?.active;
+    if(!footballJoinButton.hidden){
+      footballJoinButton.firstChild.textContent=playingStory?(fb.joined?'Leave football ':'Play football '):
+        (fb.joined?'Leave football catch ':'Join football catch ');
+    }
     footballThrowButton.hidden=!fb.hasBall||die.active;
-    if(fb.hasBall)footballThrowButton.firstChild.textContent=fb.targetName?'Throw to '+fb.targetName+' ':'Throw football ';
+    if(fb.hasBall){
+      const verb=playingStory?'Pass':'Throw';
+      footballThrowButton.firstChild.textContent=fb.targetName?verb+' to '+fb.targetName+' ':verb+' football ';
+    }
     diePlayButton.hidden=!(die.near||die.active);
     if(!diePlayButton.hidden)diePlayButton.firstChild.textContent=die.active?'Leave Beer Die ':'Play Beer Die vs Mark & Kirby ';
     syncDieHud();
@@ -2064,7 +2074,7 @@ async function boot(){
     if(import.meta.env?.STORY!==false&&tacoTruck.canOrder&&story.lookingForCanes&&!document.querySelector('dialog[open]')){
       story.discoverTacos();
     }
-    traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);woodStreetFootball.update(dt,runtime,camera.position,position,yaw,canUseFootball(),worldNotice);
+    traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);woodStreetFootball.update(dt,runtime,camera.position,position,yaw,canUseFootball(),footballNotice);
     if(playing&&woodStreetFootball.dieStatus(position).active)syncDieHud();
     lazy.updateProximity(camera.position.x,camera.position.z,{maxBuilds:touch?1:2});
     const cx=camera.position.x, cz=camera.position.z;

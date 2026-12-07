@@ -1134,6 +1134,7 @@ try{
     await storyPage.screenshot({path:'labs/story-third-street-party.png'});
     const party=await storyPage.evaluate(()=>campusDebug.storyParty());
     assert.equal(party.bikes,3);
+    assert.equal(new Set(party.guests.filter(guest=>guest.role==='chat').map(guest=>guest.conversation.line)).size,24);
     assert.ok(!party.guests.some(({name})=>name==='Chris'));
     assert.equal(await storyPage.evaluate(()=>campusDebug.storyCompanion()),null);
     const greeting=storyPage.locator('#story-party-greeting');
@@ -1162,13 +1163,27 @@ try{
       await dialog.getByRole('heading',{name:guest.name,exact:true}).waitFor();
     }
     await talkToGuest(party.guests.find(({role})=>role==='pickup'));
-    await dialog.getByRole('button',{name:'Join tomorrow’s football catch'}).click();
+    await dialog.getByText(/playing football/).waitFor();
+    await dialog.getByRole('button',{name:'What if I’ve never played?'}).click();
+    await dialog.getByText(/It’s a casual game/).waitFor();
+    await dialog.getByRole('button',{name:'Ask something else'}).click();
+    await dialog.getByRole('button',{name:'Join tomorrow’s pickup football'}).click();
     await dialog.getByText(/West Wood Football Lot after breakfast/).waitFor();
-    await dialog.getByRole('button',{name:'Keep walking'}).click();
-    const guest=party.guests.find(({role})=>role==='chat');
+    await dialog.getByRole('button',{name:'See you tomorrow'}).click();
+    const guest=party.guests.find(({role,conversation})=>role==='chat'&&
+      conversation.replies.every(([,reply])=>typeof reply==='string'));
     await talkToGuest(guest);
-    await dialog.getByRole('button',{name:guest.conversation[1],exact:true}).click();
-    await dialog.getByText(guest.conversation[2],{exact:true}).waitFor();
+    const [[firstQuestion,firstReply],[secondQuestion,secondReply]]=guest.conversation.replies;
+    await dialog.getByRole('button',{name:secondQuestion,exact:true}).waitFor();
+    await dialog.getByRole('button',{name:firstQuestion,exact:true}).click();
+    await dialog.getByText(firstReply,{exact:true}).waitFor();
+    await dialog.getByRole('button',{name:'Ask something else'}).click();
+    assert.equal(await dialog.getByRole('button',{name:firstQuestion,exact:true}).count(),0);
+    await dialog.getByRole('button',{name:secondQuestion,exact:true}).click();
+    await dialog.getByText(secondReply,{exact:true}).waitFor();
+    await dialog.getByRole('button',{name:'Keep walking'}).click();
+    await talkToGuest(guest);
+    await dialog.getByText('Good talking to you. See you around campus.',{exact:true}).waitFor();
     await dialog.getByRole('button',{name:'Keep walking'}).click();
     await talkToGuest(party.guests.find(({role})=>role==='drinks'));
     await dialog.getByRole('button',{name:'No thanks'}).click();
@@ -1231,10 +1246,10 @@ try{
     await diningWalk([0,-1.24],[0,4.08]);
     await diningAction.getByText('Leave Ford together').click();
     await dialog.getByRole('button',{name:'Make plans with Imani'}).click();
-    await arrive('Pickup football catch');
-    await act('Meet the football crew','Play football catch');
-    await storyPage.locator('#football-join').getByText('Leave football catch').waitFor();
-    await storyPage.locator('#football-throw').waitFor({timeout:28000});
+    await arrive('Pickup football');
+    await act('Meet the football crew','Play football');
+    await storyPage.locator('#football-join').getByText('Leave football').waitFor();
+    await storyPage.locator('#football-throw').getByText(/Pass to|Pass football/).waitFor({timeout:28000});
     await storyPage.locator('#football-throw').click();
     await storyPage.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).firstWeek.pickup==='played',storyKey);
     await storyPage.locator('#story-hint').getByText(/Pick up your BGR credentials/).waitFor();

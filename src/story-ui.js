@@ -17,6 +17,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
 
   let chrisGreeted=false;
   let partyPhoto=null;
+  const partyRepliesHeard=new Map();
   const photoKey=storyKey+'-third-street-photo';
   const gpaLabel=gpa=>gpa===null?'—':gpa.toFixed(2);
 
@@ -45,6 +46,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   function begin(record){
     story=record;
     chrisGreeted=false;
+    partyRepliesHeard.clear();
     partyPhoto=null;
     if(story.firstWeek?.partyTree){
       try{partyPhoto=localStorage.getItem(photoKey);}catch{}
@@ -300,46 +302,56 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
     return true;
   }
 
-  function talkToPartyGuest({name,role,conversation,tree}){
+  function talkToPartyGuest(guest){
+    const {name,role,conversation,tree}=guest;
     const context='Third Street · Party';
     const leave=()=>scene.close();
     const later=()=>storyButton('Keep walking',leave);
+    const say=(line,choices)=>showScene(name,context,line,choices);
+    const back=()=>storyButton('Ask something else',()=>talkToPartyGuest(guest));
     if(role==='climb'){
-      showScene(name,context,'See the bikes up there? Think you can climb high enough to get a look?',[
+      say(story.firstWeek.partyTree?'Back for another look at the bikes?':'See the bikes up there? Think you can get a closer look?',[
         storyButton('Climb the tree',()=>{leave();climbPartyTree(tree,saveTreePhoto);},true),
+        storyButton('Who’s taking the photo?',()=>say('I’ll take it from down here. You’ll find it in your journal afterward.',[back(),later()])),
         storyButton('Stay on the ground',leave),
       ]);
     }else if(role==='drinks'){
-      showScene(name,context,'Want something to drink? There’s beer and soda.',[
+      say(guest.line,[
         storyButton('Take a soda',()=>{
           const earned=awardDrinkAura();
-          showScene(name,context,earned?'Here you go. +'+partyAura.drink+' Aura.':'Here you go. Come hang out with us if you want.',[later()]);
+          say(earned?'Here you go. +'+partyAura.drink+' Aura.':'Here you go. Come hang with us if you want.',[later()]);
         }),
         storyButton('Take a beer',()=>{
           awardDrinkAura();
           leave();
           startPartyDrink(()=>finishParty('yes'));
         }),
+        storyButton(guest.question,()=>say(guest.reply,[back(),later()])),
         storyButton('No thanks',leave),
       ]);
     }else if(role==='pickup'){
-      const [line,label,reply]=conversation;
-      if(story.firstWeek.pickup==='accepted'){
-        showScene(name,context,reply,[later()]);
-        return;
-      }
-      showScene(name,context,line,[
-        storyButton(label,()=>{
+      const booked=story.firstWeek.pickup==='accepted';
+      const details='West Wood Football Lot after breakfast. There’s no team to sign up for. Just walk over and join us.';
+      say(booked?'See you at the West Wood Football Lot after breakfast.':guest.invitation,[
+        ...(booked?[]:[storyButton('Join tomorrow’s pickup football',()=>{
           changeMoveIn(week=>{week.pickup='accepted';});
-          showScene(name,context,reply,[later()]);
-        },true),
-        storyButton('Maybe another time',leave),
+          talkToPartyGuest(guest);
+        },true)]),
+        storyButton('Where are you playing?',()=>say(details,[back(),later()])),
+        storyButton('What if I’ve never played?',()=>say('You’re fine. It’s a casual game and we’ll show you how to join in.',[back(),later()])),
+        storyButton(booked?'See you tomorrow':'Maybe another time',leave),
       ]);
     }else{
-      const [line,label,reply]=conversation;
-      showScene(name,context,line,[
-        storyButton(label,()=>showScene(name,context,reply,[later()]),true),later(),
-      ]);
+      const heard=partyRepliesHeard.get(guest)??new Set();
+      const choices=conversation.replies.filter(([label])=>!heard.has(label)).map(([label,reply])=>
+        storyButton(label,()=>{
+          heard.add(label);
+          partyRepliesHeard.set(guest,heard);
+          const line=typeof reply==='function'?reply(story.dorm,majorById(story.major).name):reply;
+          say(line,heard.size<conversation.replies.length?[back(),later()]:[later()]);
+        }));
+      const opening=heard.size===0?conversation.line:choices.length?'Hey, you’re back. What else were you wondering?':'Good talking to you. See you around campus.';
+      say(opening,[...choices,later()]);
     }
   }
 
@@ -376,11 +388,11 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
     const task=objective(story,schedule);
     if(!pickupReady(task))return false;
     showScene('West Wood football crew','Orientation day 2 · '+task.place,
-      'Ready for a few throws? Let us send you a pass, then aim at someone and throw it back.',[
-        storyButton('Play football catch',()=>{
+      'Ready to play football? We’ll send you a pass first. Catch it, then aim at one of us and pass it back.',[
+        storyButton('Play football',()=>{
           scene.close();
           if(!playPickup())showScene('West Wood football crew',task.place,
-            'Walk farther into the parking lot and use Join football catch.',[
+            'Walk farther into the parking lot and choose Play football.',[
               storyButton('Back to the lot',()=>scene.close(),true),
             ]);
         },true),
@@ -747,7 +759,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
       }else if(next.kind==='party-invite'){
         note='Breakfast is booked. Talk to Chris near Kylie’s unicorn sign before you go.';
       }else if(next.kind==='party'){
-        note=story.firstWeek.pickup==='accepted'?'Football catch is booked for tomorrow after breakfast.':'Explore the party and talk to people around the trees.';
+        note=story.firstWeek.pickup==='accepted'?'You’re playing football at West Wood tomorrow after breakfast.':'Explore the party and talk to people around the trees.';
       }else if(next.kind==='plan'){
         note='You rested and can plan a quiet early walk with your roommate.';
       }else if(isOrientation){

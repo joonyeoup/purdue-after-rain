@@ -11,8 +11,8 @@ export const krachLawn='Krach Lawn';
 export const canes='Raising Cane’s';
 export const thirdStreetParty='Third Street';
 export const pickupFootball={
-  kind:'pickup',label:'Pickup football catch',place:'West Wood Football Lot',day:2,
-  action:'Meet the football crew',note:'Join the West Wood crew after breakfast. Catch a pass and throw it back to finish the meetup.',
+  kind:'pickup',label:'Pickup football',place:'West Wood Football Lot',day:2,
+  action:'Meet the football crew',note:'Join the West Wood crew after breakfast. Catch a pass and return it to finish the meetup.',
 };
 export const partyAura={tree:10,drink:5};
 export const fordMeals=[...fordStations.flatMap(station=>station.items),'Brick-oven pizza','Stir-fry','Salad bar'];
