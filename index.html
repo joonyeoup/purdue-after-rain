@@ -100,7 +100,7 @@
 <div id="story-dining-panel" hidden>
   <aside class="story-dorm-taskcard" aria-label="Ford lunch objective">
     <small>Ford Dining Court</small>
-    <h2>Lunch at Ford</h2>
+    <h2 id="story-dining-heading">Lunch at Ford</h2>
     <p id="story-dining-menu-date"></p>
     <p id="story-dining-message" role="status"></p>
   </aside>
@@ -280,6 +280,11 @@
     </form>
     <button id="story-action" class="primary" hidden></button>
   </section>
+  <details id="story-orientation" class="story-section" hidden>
+    <summary>Boiler Gold Rush schedule <span id="story-orientation-count"></span></summary>
+    <ol id="story-orientation-list"></ol>
+    <div id="story-orientation-sources" class="story-actions" aria-label="Orientation sources"></div>
+  </details>
   <details class="story-section"><summary>Course plan and grades</summary><ol id="story-classes"></ol></details>
   <p id="story-affiliation" class="story-note" hidden></p>
 </dialog>

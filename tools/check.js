@@ -984,11 +984,93 @@ try{
       await dialog.getByRole('button',{name:'See you around'}).click();
     }
     await storyPage.evaluate(()=>campusDebug.setPosition(-624,48));
-    await storyPage.getByRole('button',{name:'Check in at Krach Lawn'}).click();
+    await storyPage.getByRole('button',{name:'Meet your team at Krach Lawn'}).click();
     await dialog.getByRole('button',{name:'Meet the BGR group'}).click();
     await dialog.getByRole('button',{name:'Confirm group breakfast'}).click();
     await journal.getByRole('heading',{name:'BGR group breakfast'}).waitFor();
     assert.equal(await storyPage.evaluate(key=>JSON.parse(localStorage.getItem(key)).firstWeek.nextMorning,storyKey),'BGR group breakfast');
+    async function arrive(title){
+      const heading=journal.getByRole('heading',{name:title,exact:true});
+      if(!await journal.isVisible())await storyPage.locator('#story-button').click();
+      await heading.waitFor();
+      const warp=journal.getByRole('button',{name:'Fast travel'});
+      if(await warp.isVisible())await warp.click();
+      else await journal.getByRole('button',{name:'Close'}).click();
+    }
+    async function act(action,reply){
+      await storyPage.locator('#story-outing-action').getByText(action,{exact:true}).click();
+      if(reply)await storyPage.locator('#story-scene').getByRole('button',{name:reply,exact:true}).click();
+    }
+    await journal.getByText('Boiler Gold Rush schedule').click();
+    await journal.getByText('Day 4 · Fountain Fest · Engineering Fountain',{exact:true}).waitFor();
+    await storyPage.screenshot({path:'labs/story-orientation-schedule.png'});
+    await arrive('BGR group breakfast');
+    await act('Enter Ford for group breakfast');
+    await storyPage.getByRole('heading',{name:'Breakfast at Ford',exact:true}).waitFor();
+    await storyPage.waitForFunction(()=>campusDebug.storyDining()?.phase==='walk');
+    await diningWalk([-2.34,-1.68]);
+    await diningAction.getByText('See Hot Breakfast menu').click();
+    await dialog.getByRole('button',{name:'Pancakes and maple syrup',exact:true}).click();
+    await diningWalk([-4.60,-1.68],[-4.60,-1.24]);
+    await diningAction.getByText('Eat breakfast with the BGR group').click();
+    await storyPage.evaluate(()=>campusDebug.advance(1.4));
+    await storyPage.screenshot({path:'labs/story-orientation-breakfast.png'});
+    await diningWalk([0,-1.24],[0,4.08]);
+    await diningAction.getByText('Leave Ford together').click();
+    await dialog.getByRole('button',{name:'Make plans with Imani'}).click();
+    await arrive('Pick up your BGR credentials');
+    await act('Check in at CoRec','Collect your name tag and wristband');
+    await arrive('Meet your team at Krach Lawn');
+    await act('Talk to Taylor','Join Taylor’s team');
+    await arrive('Traditions Tour · Bell Tower');
+    await act('Meet the tour at the Bell Tower','Continue to Memorial Mall');
+    await arrive('Traditions Tour · Memorial Mall');
+    await act('Finish the Traditions Tour','Find your classroom');
+    await arrive('Find your first classroom');
+    await act('Locate your classroom','Save classroom to your journal');
+    await act('Choose an open house','AAARCC Open House');
+    await arrive('AAARCC Open House');
+    await act('Visit the open house','Join a tabletop game');
+
+    const stepIntoFountain=async action=>{
+      const prompt=storyPage.locator('#story-outing-action').getByText(action,{exact:true});
+      assert.equal(await prompt.isVisible(),false,'The fountain objective must require entering the water');
+      await storyPage.evaluate(()=>{
+        window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}));
+        campusDebug.advance(2.65);
+        window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}));
+      });
+      await prompt.click();
+    };
+    await arrive('Fountain Fest · Engineering Fountain');
+    await stepIntoFountain('Make a splash at Engineering Fountain');
+    await arrive('Fountain Fest · Loeb Fountain');
+    await stepIntoFountain('Finish the Fountain Run');
+    await arrive('College Welcome');
+    await act('Attend your College Welcome','Ask about the first course');
+    await dialog.getByText(/Construction Estimating/).waitFor();
+    await dialog.getByRole('button',{name:'Finish College Welcome'}).click();
+    await arrive('B-Involved Fair');
+    await act('Visit the club tables');
+    await dialog.getByRole('heading',{name:'Imani',exact:true}).waitFor();
+    await dialog.getByRole('button',{name:'Student events crew'}).click();
+    await arrive('Meet the student events crew');
+    await act('Meet the student events crew','Save the club meetup');
+    await arrive('Boiler Gold Rush send-off');
+    await act('Go to the BGR send-off','Complete orientation');
+    await storyPage.locator('#story-button').click();
+    await journal.getByRole('heading',{name:'Orientation complete'}).waitFor();
+    const completed=await storyPage.evaluate(key=>JSON.parse(localStorage.getItem(key)).firstWeek,storyKey);
+    assert.equal(completed.breakfastMeal,'Pancakes and maple syrup');
+    assert.equal(completed.breakfastFriend,'Imani');
+    assert.equal(completed.openHouse,'cultural');
+    assert.equal(completed.club,'events');
+    assert.equal(completed.orientationStep,14);
+    await storyPage.close();
+    ({page:storyPage,setup,journal}=await openStoryPage());
+    await setup.getByRole('button',{name:'Continue story',exact:true}).click();
+    await storyPage.locator('#story-button').click();
+    await journal.getByRole('heading',{name:'Orientation complete'}).waitFor();
     await storyPage.evaluate(({key,save})=>{
       save.firstWeek.bgr=null;
       localStorage.setItem(key,JSON.stringify(save));
@@ -1008,6 +1090,18 @@ try{
     await napScene.getByRole('button',{name:'Plan the early walk'}).click();
     await journal.getByRole('heading',{name:'Early campus walk'}).waitFor();
     assert.equal(await storyPage.evaluate(key=>JSON.parse(localStorage.getItem(key)).firstWeek.nextMorning,storyKey),'Early campus walk');
+    await journal.getByRole('button',{name:'Close'}).click();
+    await walk([0,2.80],[0,4.06]);
+    await storyPage.locator('#story-dorm-interact').getByText('Go outside').click();
+    await arrive('Early campus walk');
+    await act('Stop by the pond','Head to the Bell Tower');
+    await arrive('Walk to the Bell Tower');
+    await act('Finish the early walk','Head to CoRec');
+    await arrive('Pick up your BGR credentials');
+    await act('Check in at CoRec','Collect your name tag and wristband');
+    const quietRoute=await storyPage.evaluate(key=>JSON.parse(localStorage.getItem(key)).firstWeek,storyKey);
+    assert.equal(quietRoute.orientationStep,3);
+    assert.equal(quietRoute.breakfastFriend,null);
     await storyPage.evaluate(key=>{
       const saved=JSON.parse(localStorage.getItem(key));
       delete saved.firstWeek;

@@ -2100,6 +2100,17 @@ async function boot(){
     storyPlaces.set(krachLawn,{
       name:krachLawn,x:-612,z:63,arrival:[-624,48,.02],approach:[-624,48],lookAt:[-612,63],
     });
+    // Story-specific entrances keep travel outside queues, buildings, and fountain rims.
+    for(const [name,x,z,arrival,lookAt] of [
+      ['CoRec',-735.9,15,[-688,19.62],[-713,19.62]],
+      ['Sinninger Pond',-31.15,168.85,[-23.8,171.8],[-31.15,168.85]],
+      ['Memorial Mall',-62,342,[-62,342],[-76.8,374.7]],
+      ['Asian American and Asian Resource and Cultural Center',-327.2,-56.9,[-326,-43],[-327.2,-56.9]],
+      ['Engineering Fountain',.75,-4.7,[.75,7.5],[.75,-4.7]],
+      ['Loeb Fountain',-173,397.1,[-173,382],[-173,397.1]],
+    ]){
+      storyPlaces.set(name,{name,x,z,arrival,approach:arrival,lookAt});
+    }
     const lawn=storyPlaces.get(krachLawn);
     updateBgrCrowd=()=>{
       const active=playing&&!indoors&&story.showBgrCrowd&&(position.x-lawn.x)**2+(position.z-lawn.z)**2<120**2;
@@ -2157,13 +2168,15 @@ async function boot(){
     story=campusStory({
       open,
       isInDorm:()=>Boolean(storyDorm?.active),
+      isInDining:()=>Boolean(storyDining?.active),
       inOwnRoom:()=>Boolean(storyDorm?.inOwnRoom),
-      enterFord(roommate,chooseFood,finished){
+      inFountain:()=>fountainRun.inWaterAt(position.x,position.z)&&position.y<=fountainRun.floorAt(position.x,position.z)+.5,
+      enterFord(roommate,chooseFood,finished,breakfast){
         document.exitPointerLock?.();
         clear();resetEmotes();
         velocity.set(0,0,0);
         guide.clear();
-        storyDining=createStoryDining({avatar,roommate,chooseFood,leave(meal){
+        storyDining=createStoryDining({avatar,roommate,chooseFood,breakfast,leave(meal){
           storyDining=null;
           scene.add(avatar.model);
           travel(lunchPlace);

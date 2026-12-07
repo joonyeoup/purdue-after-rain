@@ -2,9 +2,10 @@ import * as T from 'three';
 import { landmarkBuilder } from './landmark-builder.js';
 import { person } from './people.js';
 import { storyCompanion } from './story-companion.js';
+import { breakfastStations } from './story-orientation.js';
 import { fordMenuDate, fordStations } from './story-ford-menu.js';
 
-export function createStoryDining({avatar,roommate,chooseFood,leave}){
+export function createStoryDining({avatar,roommate,chooseFood,leave,breakfast=false}){
   const interior=new T.Scene();
   interior.background=new T.Color('#17232a');
   const camera=new T.OrthographicCamera(-8,8,5,-5,.1,60);
@@ -27,7 +28,11 @@ export function createStoryDining({avatar,roommate,chooseFood,leave}){
   box(2.58,.18,.24,0,2.40,4.8,'#42474a');
   box(2.45,.025,1.5,0,.02,4.55,'#4f575a');
 
-  const menu=fordStations.map((station,index)=>({...station,x:(index-2.5)*2.34,z:-2.23}));
+  const stations=breakfast?breakfastStations:fordStations;
+  const meal=breakfast?'breakfast':'lunch';
+  const mealTitle=breakfast?'Breakfast':'Lunch';
+  const company=breakfast?'the BGR group':roommate.name;
+  const menu=stations.map((station,index)=>({...station,x:(index-(stations.length-1)/2)*2.34,z:-2.23}));
   for(const {x,color} of menu){
     box(2.24,.88,1.08,x,.44,-2.85,color);
     box(2.25,.10,1.16,x,.91,-2.85,'#e1d3b6');
@@ -41,6 +46,7 @@ export function createStoryDining({avatar,roommate,chooseFood,leave}){
   box(1.86,1.33,.62,3.52,.68,-4.52,'#4f5658');
   box(1.52,.45,.07,3.52,.89,-4.17,'#303638');
   const tables=[[-4.6,.05],[4.6,.05],[-4.6,2.68],[4.6,2.68]];
+  const availableTables=breakfast?tables.slice(0,1):tables;
   for(const [x,z] of tables){
     box(2.35,.09,.90,x,.77,z,'#ab7955');
     for(const dx of [-.96,.96])box(.10,.72,.69,x+dx,.36,z,'#51433e');
@@ -81,6 +87,18 @@ export function createStoryDining({avatar,roommate,chooseFood,leave}){
 
   const actor=person(roommate.jacket,roommate.skin,roommate.style);
   interior.add(actor.model,avatar.model);
+  const group=breakfast?[
+    ['#c5a153','#ce9c74',12,-5.28,.86,Math.PI],
+    ['#665286','#764834',19,-3.92,.86,Math.PI],
+    ['#385b6d','#ba876c',5,-5.28,-.76,0],
+  ].map(([jacket,skin,style,x,z,yaw])=>{
+    const student=person(jacket,skin,style);
+    student.model.position.set(x,.025,z);
+    student.model.rotation.y=yaw;
+    student.pose(0,false,false,.40);
+    interior.add(student.model);
+    return student;
+  }):[];
   const follower=storyCompanion(actor,()=>.025,1.04);
   const player={x:0,z:5.77,yaw:Math.PI};
   follower.reset(player.x,player.z,player.yaw);
@@ -88,7 +106,8 @@ export function createStoryDining({avatar,roommate,chooseFood,leave}){
   const message=document.getElementById('story-dining-message');
   const button=document.getElementById('story-dining-interact');
   const label=button.querySelector('span');
-  document.getElementById('story-dining-menu-date').textContent='Sample lunch · '+fordMenuDate;
+  document.getElementById('story-dining-heading').textContent=mealTitle+' at Ford';
+  document.getElementById('story-dining-menu-date').textContent=breakfast?'Boiler Gold Rush · Group breakfast':'Sample lunch · '+fordMenuDate;
   panel.hidden=false;
   document.body.classList.add('story-dining');
   let active=true,phase='enter',elapsed=0,tray=null,eaten=false,walk=0,action=null;
@@ -99,8 +118,8 @@ export function createStoryDining({avatar,roommate,chooseFood,leave}){
     if(phase!=='walk')return null;
     const closeTo=(x,z,r)=>Math.hypot(player.x-x,player.z-z)<r;
     if(closeTo(0,4.50,1.40))return {kind:'exit',label:eaten?'Leave Ford together':'Step outside Ford'};
-    if(tray&&!eaten&&tables.some(([x,z])=>closeTo(x,z,1.58))){
-      return {kind:'eat',label:'Eat lunch with '+roommate.name};
+    if(tray&&!eaten&&availableTables.some(([x,z])=>closeTo(x,z,1.58))){
+      return {kind:'eat',label:'Eat '+meal+' with '+company};
     }
     if(!eaten){
       const station=menu.find(({x,z})=>closeTo(x,z,1.10));
@@ -176,9 +195,10 @@ export function createStoryDining({avatar,roommate,chooseFood,leave}){
     action=nearest();
     button.hidden=!action;
     if(action)label.textContent=action.label;
-    const status=phase==='eat'?'Having lunch with '+roommate.name+'…':
-      eaten?'Lunch finished. Head to the door to leave together.':
-        tray?tray+' is on your tray. Find a table to eat.':'Walk up to a serving counter to choose lunch.';
+    const status=phase==='eat'?'Having '+meal+' with '+company+'…':
+      eaten?mealTitle+' finished. Head to the door to leave together.':
+        tray?tray+' is on your tray. '+(breakfast?'Find Taylor’s table on the left.':'Find a table to eat.'):
+          'Walk up to a serving counter to choose '+meal+'.';
     if(message.textContent!==status)message.textContent=status;
     const aspect=renderer.domElement.width/Math.max(1,renderer.domElement.height),height=Math.max(9.2,12/aspect);
     camera.left=-height*aspect/2;camera.right=-camera.left;
@@ -197,6 +217,10 @@ export function createStoryDining({avatar,roommate,chooseFood,leave}){
     button.removeEventListener('click',interact);
     actor.model.removeFromParent();
     actor.dispose();
+    for(const student of group){
+      student.model.removeFromParent();
+      student.dispose();
+    }
     avatar.model.removeFromParent();
     interior.traverse(node=>{
       if(!node.isMesh)return;

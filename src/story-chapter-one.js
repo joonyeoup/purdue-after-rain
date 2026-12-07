@@ -1,3 +1,4 @@
+import { orientationSchedule,validOrientation } from './story-orientation.js';
 import { fordStations } from './story-ford-menu.js';
 import { storyDormProfile } from './story-dorm-floors.js';
 
@@ -38,7 +39,8 @@ export function roommatesFor(gender,dorm){
 }
 
 export function newFirstWeek(){
-  return {boxes:[],hallChoice:null,visited:[],roommateIntro:null,fordTip:false,lunch:null,bgr:null,bgrDone:false,nextMorning:null};
+  return {boxes:[],hallChoice:null,visited:[],roommateIntro:null,fordTip:false,lunch:null,bgr:null,bgrDone:false,nextMorning:null,
+    orientationStep:0,openHouse:null,club:null,breakfastMeal:null,breakfastFriend:null};
 }
 
 function validIds(list,allowed){
@@ -58,19 +60,23 @@ export function validFirstWeek(week){
       !!intro&&week.hallChoice!==null&&(week.lunch==='accepted'||fordMeals.includes(week.lunch))
     ))&&[null,'bgr','nap'].includes(week.bgr)&&typeof week.bgrDone==='boolean'&&
     (week.bgr===null||fordMeals.includes(week.lunch))&&(!week.bgrDone||week.bgr!==null)&&
-    (week.nextMorning===null||(week.bgrDone&&week.nextMorning===nextMorningPlans[week.bgr]));
+    (week.nextMorning===null||(week.bgrDone&&week.nextMorning===nextMorningPlans[week.bgr]))&&validOrientation(week);
 }
 
 export function roommateIsFollowing(week){
-  return !!week&&!week.bgrDone&&(week.lunch==='accepted'||fordMeals.includes(week.lunch));
+  return !!week&&((!week.bgrDone&&(week.lunch==='accepted'||fordMeals.includes(week.lunch)))||
+    (week.nextMorning&&week.orientationStep<(week.bgr==='nap'?2:1)));
 }
 
-export function chapterOneBeat(story){
+export function chapterOneBeat(story,classroom){
   const week=story.firstWeek;
   if(!week)return null;
   if(week.lunch==='accepted')return {label:'Get lunch at Ford Dining Court',place:fordDining,kind:'lunch'};
   if(fordMeals.includes(week.lunch)){
-    if(week.nextMorning)return {label:week.nextMorning,place:week.bgr==='bgr'?krachLawn:story.dorm,kind:'morning'};
+    if(week.nextMorning){
+      const event=orientationSchedule(week,classroom)[week.orientationStep];
+      return event?{...event,kind:'orientation'}:{label:'Orientation complete',kind:'orientation-done'};
+    }
     if(week.bgrDone)return {label:'Plan tomorrow',place:story.dorm,kind:'plan'};
     if(week.bgr==='bgr')return {label:'Go to Boiler Gold Rush',place:krachLawn,kind:'bgr'};
     if(week.bgr==='nap')return {label:'Head back to your dorm for a nap',place:story.dorm,kind:'nap'};

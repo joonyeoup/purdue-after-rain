@@ -149,7 +149,7 @@ export function report(story){
 
 export function objective(story,schedule){
   if(story.graduated)return null;
-  const beat=chapterOneBeat(story);
+  const beat=chapterOneBeat(story,schedule[0][1].place);
   if(beat)return beat;
   const index=story.grades.length;
   if(index===legacySemesters*2)return {label:'Attend commencement',place:ceremony};

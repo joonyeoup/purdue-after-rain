@@ -73,7 +73,7 @@ body:has(#story-scene[open]) :is(header,footer,#hud){visibility:hidden}
   #story-scene-choices button{width:100%;min-height:44px}
 }
 
-.move-in-preview :is(.story-metrics,#story-progress,details.story-section){display:none}
+.move-in-preview :is(.story-metrics,#story-progress,details.story-section:not(#story-orientation)){display:none}
 body:is(.story-dorm,.story-dining) .toolbar button:not(#story-button),
 body:is(.story-dorm,.story-dining) #hud > :not(#story-dorm-panel,#story-dining-panel,#touch),
 body:is(.story-dorm,.story-dining) #touch .touch-actions{display:none}
@@ -121,3 +121,9 @@ body:is(.story-dorm,.story-dining) #touch{justify-content:flex-start}
 @media(pointer:coarse){#story-scene .story-floor-options button{min-height:44px}}
 
 #story-dining-menu-date,#story-dining-message{margin:.35rem 0;font-size:.8rem;line-height:1.35}
+
+#story-orientation-count{float:right;color:var(--gold);font-weight:500}
+#story-orientation-list{display:grid;gap:.4rem;margin:.8rem 0;padding-left:1.5rem;font-size:.9rem}
+#story-orientation-list [data-status="done"]{color:#b9b1a8}
+#story-orientation-list [aria-current="step"]{color:var(--gold);font-weight:700}
+#story-orientation-sources{font-size:.82rem}
