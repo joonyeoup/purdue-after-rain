@@ -2045,6 +2045,9 @@ async function boot(){
     fountainRun.update(dt,runtime,position,velocity,grounded,{playing,indoors,bus:Boolean(bus),storyActive:Boolean(story?.active),soundEnabled:soundSetting.checked,worldNotice,guide});
     deliveries.update(dt,position,playing&&!indoors);
     tacoTruck.update(clock,position,playing&&!indoors&&!riding&&!bus&&!anchor&&!isCaught()&&!policeChase);
+    if(import.meta.env?.STORY!==false&&tacoTruck.canOrder&&story.lookingForCanes&&!document.querySelector('dialog[open]')){
+      story.discoverTacos();
+    }
     traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest);woodStreetFootball.update(dt,runtime,camera.position,position,yaw,canUseFootball(),worldNotice);
     if(playing&&woodStreetFootball.dieStatus(position).active)syncDieHud();
     lazy.updateProximity(camera.position.x,camera.position.z,{maxBuilds:touch?1:2});
@@ -2096,13 +2099,17 @@ async function boot(){
   }
   let story=null;
   if(import.meta.env?.STORY!==false){
-    const [{campusStory},{lectureRoom},{createStoryDorm},{fordDining,krachLawn},{createStoryDining},{storyCompanion},{createStoryBgrCrowd}]=await Promise.all([
+    const [{campusStory},{lectureRoom},{createStoryDorm},{canes,fordDining,krachLawn,thirdStreetParty},{createStoryDining},{storyCompanion},{createStoryBgrCrowd}]=await Promise.all([
       import('./story-ui.js'),import('./lecture-room.js'),import('./story-dorm.js'),import('./story-chapter-one.js'),
       import('./story-dining.js'),import('./story-companion.js'),import('./story-bgr-crowd.js'),
     ]);
     makeLectureRoom=lectureRoom;
     const storyPlaces=new Map(poi.map(place=>[place.name,place]));
     storyPlaces.set(tacoPlace.name,tacoPlace);
+    // Stop the first leg of the Cane’s walk on State Street where the player can notice the truck.
+    const canesShop=shops.find(place=>place.name==="Raising Cane's");
+    storyPlaces.set(canes,{x:602.3,z:622.3,...canesShop,name:canes,arrival:tacoPlace.arrival,approach:tacoPlace.approach,lookAt:tacoPlace.lookAt});
+    storyPlaces.set(thirdStreetParty,{name:thirdStreetParty,x:-636,z:146,arrival:[-633,151,.04],approach:[-633,151],lookAt:[-636,146]});
     storyPlaces.set('Meredith South',{
       name:'Meredith South',x:-796.8,z:333.7,arrival:[-796.8,352,-.04],approach:[-796.8,352],
     });
@@ -2186,14 +2193,18 @@ async function boot(){
       isInDorm:()=>Boolean(storyDorm?.active),
       isInDining:()=>Boolean(storyDining?.active),
       inOwnRoom:()=>Boolean(storyDorm?.inOwnRoom),
-      wakeAtTen(){
+      setStoryHour(hour){
         storyClockRunning=true;
-        sessionClockShift=(22-campusHour(online.whoseTime())+24)%24;
+        sessionClockShift=(hour-campusHour(online.whoseTime())+24)%24;
         clockPreview=null;
-        clock=22;
+        clock=hour;
         nextClimate=-1;
         nextHud=0;
         syncTimeUI();
+      },
+      returnToDorm(dorm){
+        travel(storyPlaces.get(dorm));
+        enterStoryDorm();
       },
       nearBgrLeader:()=>bgrCrowd?.nearLeader(position)??false,
       inFountain:()=>fountainRun.inWaterAt(position.x,position.z)&&position.y<=fountainRun.floorAt(position.x,position.z)+.5,

@@ -110,6 +110,7 @@ export function createTacoTruck(scene,world,onOrder){
     blocks(px,pz,y){
       return model.visible&&y<ground+2.9&&y>ground-.7&&Math.abs(px-x)<3.55&&Math.abs(pz-z)<1.20;
     },
+    get canOrder(){return !orderBtn.hidden;},
     get visible(){return model.visible;},
   };
 }

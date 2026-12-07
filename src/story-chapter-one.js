@@ -8,6 +8,8 @@ export const dormBoxIds=['books','bedding','supplies'];
 export const neighborRoomIds=['312','314'];
 export const fordDining='Ford Dining Court';
 export const krachLawn='Krach Lawn';
+export const canes='Raising Cane’s';
+export const thirdStreetParty='Third Street';
 export const fordMeals=[...fordStations.flatMap(station=>station.items),'Brick-oven pizza','Stir-fry','Salad bar'];
 export const nextMorningPlans={bgr:'BGR group breakfast',nap:'Early campus walk'};
 export const reasonsForPurdue=['The program','A fresh start','The campus'];
@@ -40,7 +42,7 @@ export function roommatesFor(gender,dorm){
 }
 
 export function newFirstWeek(){
-  return {boxes:[],hallChoice:null,visited:[],roommateIntro:null,fordTip:false,lunch:null,bgr:null,bgrDone:false,nextMorning:null,tacoDinner:null,
+  return {boxes:[],hallChoice:null,visited:[],roommateIntro:null,fordTip:false,lunch:null,bgr:null,bgrDone:false,nextMorning:null,tacoDinner:null,tacoSpotted:false,partyChoice:null,partyDone:false,
     orientationStep:0,openHouse:null,club:null,breakfastMeal:null,breakfastFriend:null};
 }
 
@@ -62,7 +64,11 @@ export function validFirstWeek(week){
     ))&&[null,'bgr','nap'].includes(week.bgr)&&typeof week.bgrDone==='boolean'&&
     (week.bgr===null||fordMeals.includes(week.lunch))&&(!week.bgrDone||week.bgr!==null)&&
     (week.nextMorning===null||(week.bgrDone&&week.nextMorning===nextMorningPlans[week.bgr]))&&
-    (week.tacoDinner===null||(week.bgr==='nap'&&week.bgrDone&&tacoMenu.includes(week.tacoDinner)))&&validOrientation(week);
+    (week.tacoDinner===null||(week.bgr==='nap'&&week.bgrDone&&tacoMenu.includes(week.tacoDinner)))&&
+    typeof week.tacoSpotted==='boolean'&&(!week.tacoSpotted||(week.bgr==='nap'&&week.bgrDone))&&
+    [null,'yes','no'].includes(week.partyChoice)&&typeof week.partyDone==='boolean'&&
+    (week.partyChoice===null?(week.partyDone===false):(week.bgr==='bgr'&&week.bgrDone&&!!week.nextMorning&&
+      (week.partyChoice==='yes'||week.partyDone)))&&validOrientation(week);
 }
 
 export function roommateIsFollowing(week){
@@ -76,10 +82,17 @@ export function chapterOneBeat(story,classroom){
   if(week.lunch==='accepted')return {label:'Get lunch at Ford Dining Court',place:fordDining,kind:'lunch'};
   if(fordMeals.includes(week.lunch)){
     if(week.nextMorning){
+      if(week.bgr==='bgr'&&!week.breakfastMeal&&week.orientationStep===0&&!week.partyDone){
+        return week.partyChoice==='yes'?
+          {label:'Find the party on Third Street',place:thirdStreetParty,kind:'party'}:
+          {label:'Talk to Chris about tonight',place:krachLawn,kind:'party-invite'};
+      }
       const event=orientationSchedule(week,classroom)[week.orientationStep];
       return event?{...event,kind:'orientation'}:{label:'Orientation complete',kind:'orientation-done'};
     }
-    if(week.bgr==='nap'&&week.bgrDone&&!week.tacoDinner)return {label:'Get dinner at the taco truck',place:tacoPlace.name,kind:'tacos'};
+    if(week.bgr==='nap'&&week.bgrDone&&!week.tacoDinner)return week.tacoSpotted?
+      {label:'Get dinner at the taco truck',place:tacoPlace.name,kind:'tacos'}:
+      {label:'Head to Raising Cane’s',place:canes,kind:'canes'};
     if(week.bgrDone)return {label:'Plan tomorrow',place:story.dorm,kind:'plan'};
     if(week.bgr==='bgr')return {label:'Find Kylie on Krach Lawn',place:krachLawn,kind:'bgr'};
     if(week.bgr==='nap')return {label:'Head back to your dorm for a nap',place:story.dorm,kind:'nap'};
