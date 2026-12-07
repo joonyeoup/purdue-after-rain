@@ -81,23 +81,10 @@ function unicornBeacon(){
   return sign;
 }
 
-export function createStoryBgrCrowd(ground){
-  const model=new T.Group();
-  model.name='Story Krach Lawn BGR crowd';
-  model.visible=false;
-  const students=centers.flatMap(([cx,cz],group)=>Array.from({length:6},(_,slot)=>{
-    const index=group*6+slot,angle=slot*Math.PI/3+group*.71;
-    const radius=1.45+((index*7)%5)*.15;
-    const x=cx+Math.sin(angle)*radius,z=cz+Math.cos(angle)*radius;
-    return {
-      name:firstNames[index%firstNames.length]+' '+lastNames[group],
-      conversation:conversations[(slot*2+group)%conversations.length],
-      x,y:ground(x,z)+.03,z,yaw:angle+Math.PI+(slot%3-1)*.35,
-    };
-  }));
-
-  // Each body part shares a geometry and material across the lawn.
+export function addStudentBatches(model,students,{evening=false}={}){
+  // Each body part shares a geometry and material across the crowd.
   const material=new T.MeshLambertMaterial();
+  if(evening)material.emissive.set(0x211b17);
   const box=new T.BoxGeometry();
   const head=new T.SphereGeometry(1,10,7);
   const transform=new T.Object3D(), color=new T.Color();
@@ -117,17 +104,54 @@ export function createStoryBgrCrowd(ground){
       });
     });
     model.add(mesh);
+    return mesh;
   }
-  batch(box,[
+  const bodyParts=[
     [0,1.13,0,.36,.54,.24,jackets],[-.23,1.03,0,.11,.47,.13,jackets],[.23,1.03,0,.11,.47,.13,jackets],
     [0,.84,0,.34,.12,.23,trousers],[-.092,.47,0,.15,.71,.19,trousers],[.092,.47,0,.15,.71,.19,trousers],
     [-.092,.065,.035,.16,.12,.28,['#30343b','#e3e3df']],[.092,.065,.035,.16,.12,.28,['#30343b','#e3e3df']],
     [0,1.16,-.168,.28,.43,.135,['#353943','#5e4b3f','#3e4543']],
-  ]);
+  ];
+  const bodies=batch(box,bodyParts);
   batch(head,[
     [0,1.55,0,.135,.162,.132,skins],
     [0,1.64,-.029,.141,.105,.131,['#272329','#573829','#221e1c','#a38768']],
   ]);
+  const speakers=students.flatMap((student,index)=>{
+    if(!student.speaking)return [];
+    const rightArm=2;
+    const armIndex=index*bodyParts.length+rightArm;
+    const rest=new T.Matrix4();
+    bodies.getMatrixAt(armIndex,rest);
+    return [{armIndex,rest,phase:index*.47}];
+  });
+  const tilt=new T.Matrix4();
+  return time=>{
+    for(const {armIndex,rest,phase} of speakers){
+      tilt.makeRotationX((.5+.5*Math.sin(time*1.9+phase))*.8);
+      transform.matrix.multiplyMatrices(rest,tilt);
+      bodies.setMatrixAt(armIndex,transform.matrix);
+    }
+    if(speakers.length)bodies.instanceMatrix.needsUpdate=true;
+  };
+}
+
+export function createStoryBgrCrowd(ground){
+  const model=new T.Group();
+  model.name='Story Krach Lawn BGR crowd';
+  model.visible=false;
+  const students=centers.flatMap(([cx,cz],group)=>Array.from({length:6},(_,slot)=>{
+    const index=group*6+slot,angle=slot*Math.PI/3+group*.71;
+    const radius=1.45+((index*7)%5)*.15;
+    const x=cx+Math.sin(angle)*radius,z=cz+Math.cos(angle)*radius;
+    return {
+      name:firstNames[index%firstNames.length]+' '+lastNames[group],
+      conversation:conversations[(slot*2+group)%conversations.length],
+      x,y:ground(x,z)+.03,z,yaw:angle+Math.PI+(slot%3-1)*.35,
+    };
+  }));
+
+  addStudentBatches(model,students);
   const team=new T.Group();
   team.visible=false;
   model.add(team);

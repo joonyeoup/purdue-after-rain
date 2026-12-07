@@ -1126,11 +1126,49 @@ try{
     await seekKylie();
     await act('Talk to Chris','Yes, let’s go');
     await arrive('Find the party on Third Street');
+    await act('Meet Chris on Third Street','Look around');
+    dialog=storyPage.locator('#story-scene');
+    await storyPage.waitForFunction(()=>campusDebug.storyParty()?.guests.length===48);
+    await storyPage.screenshot({path:'labs/story-third-street-party.png'});
+    const party=await storyPage.evaluate(()=>campusDebug.storyParty());
+    assert.equal(party.bikes,3);
+    async function talkToGuest(guest){
+      await storyPage.evaluate(({x,z,y})=>{
+        campusDebug.setPosition(x,z,y);
+        campusDebug.step(12);
+      },guest);
+      await storyPage.locator('#student-talk').getByText(guest.name,{exact:true}).click();
+      await dialog.getByRole('heading',{name:guest.name,exact:true}).waitFor();
+    }
+    const guest=party.guests.find(({role})=>role==='chat');
+    await talkToGuest(guest);
+    await dialog.getByRole('button',{name:guest.conversation[1],exact:true}).click();
+    await dialog.getByText(guest.conversation[2],{exact:true}).waitFor();
+    await dialog.getByRole('button',{name:'Keep walking'}).click();
+    await talkToGuest(party.guests.find(({role})=>role==='drinks'));
+    await dialog.getByRole('button',{name:'No thanks'}).click();
+    await talkToGuest(party.guests.find(({role})=>role==='drinks'));
+    await dialog.getByRole('button',{name:'Take a beer'}).click();
+    await dialog.getByText(/We’re heading back to the group/).waitFor();
+    await dialog.getByRole('button',{name:'Keep walking'}).click();
+    await talkToGuest(party.guests.find(({role})=>role==='climb'));
+    const beforeClimb=await storyPage.evaluate(()=>campusDebug.position());
+    await dialog.getByRole('button',{name:'Climb the tree'}).click();
+    const climb=await storyPage.evaluate(()=>{
+      campusDebug.step(56);
+      return {active:campusDebug.storyParty().climbing,height:campusDebug.position()[1]};
+    });
+    assert.equal(climb.active,true);
+    assert.ok(climb.height>beforeClimb[1]+1.5);
+    await storyPage.waitForFunction(()=>!campusDebug.storyParty()?.climbing);
+    const afterClimb=await storyPage.evaluate(()=>campusDebug.position());
+    assert.ok(Math.abs(afterClimb[1]-beforeClimb[1])<.06);
     await act('Meet Chris on Third Street','Head to bed');
     await journal.getByRole('heading',{name:'BGR group breakfast'}).waitFor();
     const acceptedParty=await storyPage.evaluate(key=>JSON.parse(localStorage.getItem(key)).firstWeek,storyKey);
     assert.equal(acceptedParty.partyChoice,'yes');
     assert.equal(acceptedParty.partyDone,true);
+    assert.equal(await storyPage.evaluate(()=>campusDebug.storyParty()),null);
     await storyPage.evaluate(({key,save})=>{
       save.firstWeek.bgr=null;
       localStorage.setItem(key,JSON.stringify(save));

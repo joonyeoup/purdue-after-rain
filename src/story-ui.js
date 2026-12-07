@@ -6,7 +6,7 @@ import { chapterCount, completeObjective, creditsToGraduate, curriculum, genders
 import { dormBoxIds, dormsFor, fordDining, fordMeals, housingSource, krachLawn, neighborRoomIds, nextMorningPlans, reasonsForPurdue, roommateIsFollowing, roommatesFor }
   from './story-chapter-one.js';
 
-export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,isInDining,inOwnRoom,inFountain,nearBgrLeader,setStoryHour,returnToDorm,enterFord}){
+export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,isInDining,inOwnRoom,inFountain,nearBgrLeader,setStoryHour,returnToDorm,enterFord,climbPartyTree}){
   const get=id=>document.getElementById('story-'+id);
   const setup=get('setup'),journal=get('journal'),profile=get('profile'),quiz=get('quiz');
   const resume=get('resume'), resumeGender=resume.elements.gender;
@@ -283,10 +283,34 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   function attendParty(){
     if(!partyReady('party'))return false;
     showScene(bgrGroupmate.name,'Third Street · That evening',
-      'We found it! People are playing music and talking out front. You hang out with Chris and meet a few more first-years before heading back to the dorm.',[
-        storyButton('Head to bed',()=>finishParty('yes'),true),
+      'We found it! Hang out for a bit. People are over by the trees, and I’ll be here whenever you want to head back.',[
+        storyButton('Look around',()=>scene.close(),true),
+        storyButton('Head to bed',()=>finishParty('yes')),
       ]);
     return true;
+  }
+
+  function talkToPartyGuest({name,role,conversation,tree}){
+    const context='Third Street · Party';
+    const leave=()=>scene.close();
+    const later=()=>storyButton('Keep walking',leave);
+    if(role==='climb'){
+      showScene(name,context,'See the bikes up there? Think you can climb high enough to get a look?',[
+        storyButton('Climb the tree',()=>{leave();climbPartyTree(tree);},true),
+        storyButton('Stay on the ground',leave),
+      ]);
+    }else if(role==='drinks'){
+      showScene(name,context,'Want something to drink? There’s beer and soda.',[
+        storyButton('Take a soda',()=>showScene(name,context,'Here you go. Come hang out with us if you want.',[later()])),
+        storyButton('Take a beer',()=>showScene(name,context,'Here you go. We’re heading back to the group by the trees.',[later()])),
+        storyButton('No thanks',leave),
+      ]);
+    }else{
+      const [line,label,reply]=conversation;
+      showScene(name,context,line,[
+        storyButton(label,()=>showScene(name,context,reply,[later()]),true),later(),
+      ]);
+    }
   }
 
   function finishParty(choice){
@@ -754,6 +778,8 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
   get('warp').onclick=()=>{if(next){travel(next.place);journal.close();}};
   return {
     talkToBgrStudent,
+    talkToPartyGuest,
+    get partyActive(){return !!story&&objective(story,schedule)?.kind==='party';},
     serveTacos,
     discoverTacos,
     get lookingForCanes(){return !!story?.firstWeek&&objective(story,schedule)?.kind==='canes';},

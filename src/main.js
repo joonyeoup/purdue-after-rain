@@ -690,6 +690,10 @@ async function boot(){
     return null;
   }
   function travel(p){
+    if(import.meta.env?.STORY!==false){
+      partyClimb=null;
+      if(thirdStreetCrowd)thirdStreetCrowd.model.visible=false;
+    }
     setIndoors(null);
     neighborhood.ampm.resetChase();policeChase=false;
     health=100;lastHeat=-Infinity;
@@ -1200,6 +1204,8 @@ async function boot(){
       talkToEarhartLuke();
       return;
     }
+    const partyGuest=import.meta.env?.STORY!==false?nearbyPartyGuest?.():null;
+    if(partyGuest){story.talkToPartyGuest(partyGuest);return;}
     const bgrStudent=import.meta.env?.STORY!==false?nearbyBgrStudent?.():null;
     if(bgrStudent){story.talkToBgrStudent(bgrStudent);return;}
     const student=studentNearby();
@@ -1867,7 +1873,8 @@ async function boot(){
     const lukeNearby=canApproachEarhartLuke();
     earhartLukeActions.hidden=!lukeNearby;
     const bgrStudent=import.meta.env?.STORY!==false?nearbyBgrStudent?.():null;
-    const speaker=lukeNearby?null:(bgrStudent?.name??studentNearby()?.profile.name);
+    const partyGuest=import.meta.env?.STORY!==false?nearbyPartyGuest?.():null;
+    const speaker=lukeNearby?null:(partyGuest?.name??bgrStudent?.name??studentNearby()?.profile.name);
     talkButton.hidden=!speaker;
     if(speaker&&$('#student-name').textContent!==speaker)$('#student-name').textContent=speaker;
     const kiosk=(!indoors&&!bus&&!anchor&&!isCaught()&&!special.driving()&&!closestBus()&&special.nearPlayer(position)>11.5)?campusRealProps.nearbyInfoKiosk(position):null;
@@ -1957,6 +1964,7 @@ async function boot(){
   }
   function updatePlayer(dt){
     if(!playing||story?.modal||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
+    if(import.meta.env?.STORY!==false&&partyClimb){stepPartyClimb(dt);return;}
     if(ampmArrest!==null){
       const elapsed=runtime-ampmArrest;
       avatar.pose(0,false);
@@ -1992,6 +2000,7 @@ async function boot(){
     }
   }
   let drawLecture,makeLectureRoom,storyDorm,storyDining,nearStoryDorm,updateStoryOutingButton,updateStoryCompanion,updateBgrCrowd,nearbyBgrStudent,bgrCrowd;
+  let updateThirdStreetParty,nearbyPartyGuest,thirdStreetCrowd,partyClimb,stepPartyClimb;
   function enterStoryDorm(fromOutside=false){
     document.exitPointerLock?.();
     clear();resetEmotes();
@@ -2064,6 +2073,7 @@ async function boot(){
     if(import.meta.env?.STORY!==false){
       updateStoryCompanion?.(dt);
       updateBgrCrowd?.();
+      updateThirdStreetParty?.();
     }
     renderer.render(scene,camera);
     if(playing&&runtime>nextHud){nextHud=runtime+.16;hud();}
@@ -2099,9 +2109,9 @@ async function boot(){
   }
   let story=null;
   if(import.meta.env?.STORY!==false){
-    const [{campusStory},{lectureRoom},{createStoryDorm},{canes,fordDining,krachLawn,thirdStreetParty},{createStoryDining},{storyCompanion},{createStoryBgrCrowd}]=await Promise.all([
+    const [{campusStory},{lectureRoom},{createStoryDorm},{canes,fordDining,krachLawn,thirdStreetParty},{createStoryDining},{storyCompanion},{createStoryBgrCrowd},{createThirdStreetParty}]=await Promise.all([
       import('./story-ui.js'),import('./lecture-room.js'),import('./story-dorm.js'),import('./story-chapter-one.js'),
-      import('./story-dining.js'),import('./story-companion.js'),import('./story-bgr-crowd.js'),
+      import('./story-dining.js'),import('./story-companion.js'),import('./story-bgr-crowd.js'),import('./story-third-street-party.js'),
     ]);
     makeLectureRoom=lectureRoom;
     const storyPlaces=new Map(poi.map(place=>[place.name,place]));
@@ -2109,7 +2119,7 @@ async function boot(){
     // Stop the first leg of the Cane’s walk on State Street where the player can notice the truck.
     const canesShop=shops.find(place=>place.name==="Raising Cane's");
     storyPlaces.set(canes,{x:602.3,z:622.3,...canesShop,name:canes,arrival:tacoPlace.arrival,approach:tacoPlace.approach,lookAt:tacoPlace.lookAt});
-    storyPlaces.set(thirdStreetParty,{name:thirdStreetParty,x:-636,z:146,arrival:[-633,151,.04],approach:[-633,151],lookAt:[-636,146]});
+    storyPlaces.set(thirdStreetParty,{name:thirdStreetParty,x:-636,z:146,arrival:[-633.4,153,.10],approach:[-633.4,153],lookAt:[-643,148]});
     storyPlaces.set('Meredith South',{
       name:'Meredith South',x:-796.8,z:333.7,arrival:[-796.8,352,-.04],approach:[-796.8,352],
     });
@@ -2144,6 +2154,37 @@ async function boot(){
       }
     };
     nearbyBgrStudent=()=>canSpeakNearby()&&!photoMode.active&&!policeChase?bgrCrowd?.nearby(position):null;
+    const partyPlace=storyPlaces.get(thirdStreetParty);
+    updateThirdStreetParty=()=>{
+      const active=playing&&!indoors&&story.partyActive&&distanceTo([partyPlace.x,partyPlace.z])<110;
+      if(active&&!thirdStreetCrowd){
+        thirdStreetCrowd=createThirdStreetParty(world);
+        scene.add(thirdStreetCrowd.model);
+      }
+      if(!thirdStreetCrowd)return;
+      thirdStreetCrowd.model.visible=active;
+      if(active)thirdStreetCrowd.update(runtime);
+    };
+    nearbyPartyGuest=()=>!partyClimb&&canSpeakNearby()&&!photoMode.active&&!policeChase?
+      thirdStreetCrowd?.nearby(position):null;
+    stepPartyClimb=dt=>{
+      const {from,to}=partyClimb;
+      partyClimb.elapsed+=dt;
+      const progress=partyClimb.elapsed/2.4;
+      if(progress>=1){
+        position.copy(from);
+        grounded=true;
+        partyClimb=null;
+        worldNotice('Back on the ground.');
+        return;
+      }
+      const reach=T.MathUtils.smoothstep(Math.sin(Math.PI*progress),0,.6);
+      position.lerpVectors(from,to,reach);
+      position.y+=2.9*Math.sin(Math.PI*progress)**2;
+      avatar.pose(0,false);
+      const stroke=Math.sin(partyClimb.elapsed*10)*.4;
+      avatar.gesture(-2.3+stroke,-2.3-stroke,.12,-.12);
+    };
     const storyTargets=new Map();
     const outingButton=$('#story-outing-action');
     const lunchPlace=storyPlaces.get(fordDining);
@@ -2205,6 +2246,13 @@ async function boot(){
       returnToDorm(dorm){
         travel(storyPlaces.get(dorm));
         enterStoryDorm();
+      },
+      climbPartyTree([x,z]){
+        clear();guide.clear();resetEmotes();
+        velocity.set(0,0,0);
+        avatar.model.rotation.y=Math.atan2(x-position.x,z-position.z);
+        grounded=false;
+        partyClimb={from:position.clone(),to:new T.Vector3(x,world.ground(x,z)+.30,z),elapsed:0};
       },
       nearBgrLeader:()=>bgrCrowd?.nearLeader(position)??false,
       inFountain:()=>fountainRun.inWaterAt(position.x,position.z)&&position.y<=fountainRun.floorAt(position.x,position.z)+.5,
@@ -2321,6 +2369,8 @@ async function boot(){
       },
       storyBgrCrowd:()=>bgrCrowd?.model.visible?bgrCrowd.students:null,
       storyBgrTeam:()=>bgrCrowd?.model.visible&&bgrCrowd.team.visible?bgrCrowd.groupmates:null,
+      storyParty:()=>thirdStreetCrowd?.model.visible?
+        {guests:thirdStreetCrowd.guests,bikes:thirdStreetCrowd.bikes,climbing:!!partyClimb}:null,
       async visual(name,hour,mode='Medium',weatherKind='clear'){
         const [x,z,h,tx,tz,th]=reviewViews[name];
         position.set(x,world.ground(x,z)+.30,z);
