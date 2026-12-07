@@ -166,7 +166,9 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
     source.target='_blank';
     source.rel='noopener noreferrer';
     source.textContent='Purdue’s daily lunch menu';
-    roommateScene('Pick something from '+station.name+'. You can change your tray before we sit down.',[
+    const prompt=breakfast?'Pick something from '+station.name+'. You can change your tray before we sit down.':
+      'Pick something from '+station.name+'. It’s ready to grab right here.';
+    roommateScene(prompt,[
       ...station.items.map(meal=>storyButton(meal,()=>{choose(meal);scene.close();})),
       ...(breakfast?[]:[source]),
     ],fordDining);
@@ -537,7 +539,7 @@ export function campusStory({open,start,near,route,travel,clearRoute,isInDorm,is
       }else if(next.kind==='orientation-done'){
         note='You finished Boiler Gold Rush. Your first classroom and '+clubActivities[story.firstWeek.club].label.toLowerCase()+' meetup are saved. The semester continues in a future preview.';
       }else if(next.kind==='after-lunch'){
-        note='You had '+story.firstWeek.lunch.toLowerCase()+' at Ford. Talk with your roommate about the afternoon.';
+        note='You picked up '+story.firstWeek.lunch.toLowerCase()+' at Ford. Talk with your roommate about the afternoon.';
       }else if(boxes.length<dormBoxIds.length){
         note=`${boxes.length} of ${dormBoxIds.length} boxes stored. Carry them to the marked mat by the window.`;
       }else{

@@ -921,11 +921,10 @@ try{
     await diningAction.getByText('See International Market menu').click();
     await dialog.getByText('Business · Ford Dining Court',{exact:true}).waitFor();
     await dialog.getByRole('button',{name:'Indian Chickpea Chhole'}).click();
-    await diningWalk([-4.60,-1.68],[-4.60,-1.24]);
-    await diningAction.getByText('Eat lunch with Eli').click();
-    await storyPage.evaluate(()=>campusDebug.advance(1.4));
+    await storyPage.locator('#story-dining-message').getByText('Indian Chickpea Chhole is on your tray. Head to the door to leave together.',{exact:true}).waitFor();
+    assert.equal(await storyPage.evaluate(()=>campusDebug.storyDining().eaten),false);
     await storyPage.screenshot({path:'labs/story-ford-lunch.png'});
-    await diningWalk([0,-1.24],[0,4.08]);
+    await diningWalk([0,-1.68],[0,4.08]);
     await diningAction.getByText('Leave Ford together').click();
     await dialog.getByRole('button',{name:'Go to Krach Lawn'}).click();
     const afterLunchSave=await storyPage.evaluate(key=>JSON.parse(localStorage.getItem(key)),storyKey);

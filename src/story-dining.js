@@ -46,7 +46,6 @@ export function createStoryDining({avatar,roommate,chooseFood,leave,breakfast=fa
   box(1.86,1.33,.62,3.52,.68,-4.52,'#4f5658');
   box(1.52,.45,.07,3.52,.89,-4.17,'#303638');
   const tables=[[-4.6,.05],[4.6,.05],[-4.6,2.68],[4.6,2.68]];
-  const availableTables=breakfast?tables.slice(0,1):tables;
   for(const [x,z] of tables){
     box(2.35,.09,.90,x,.77,z,'#ab7955');
     for(const dx of [-.96,.96])box(.10,.72,.69,x+dx,.36,z,'#51433e');
@@ -114,14 +113,16 @@ export function createStoryDining({avatar,roommate,chooseFood,leave,breakfast=fa
   let exitX=0,exitZ=0;
   let done=leave;
 
+  const readyToLeave=()=>breakfast?eaten:tray!==null;
+
   function nearest(){
     if(phase!=='walk')return null;
     const closeTo=(x,z,r)=>Math.hypot(player.x-x,player.z-z)<r;
-    if(closeTo(0,4.50,1.40))return {kind:'exit',label:eaten?'Leave Ford together':'Step outside Ford'};
-    if(tray&&!eaten&&availableTables.some(([x,z])=>closeTo(x,z,1.58))){
+    if(closeTo(0,4.50,1.40))return {kind:'exit',label:readyToLeave()?'Leave Ford together':'Step outside Ford'};
+    if(breakfast&&tray&&!eaten&&closeTo(...tables[0],1.58)){
       return {kind:'eat',label:'Eat '+meal+' with '+company};
     }
-    if(!eaten){
+    if(!readyToLeave()){
       const station=menu.find(({x,z})=>closeTo(x,z,1.10));
       if(station)return {kind:'menu',label:'See '+station.name+' menu',station};
     }
@@ -160,9 +161,9 @@ export function createStoryDining({avatar,roommate,chooseFood,leave,breakfast=fa
       player.z=T.MathUtils.lerp(exitZ,6.15,t);
       player.yaw=0;
       if(t===1){
-        const callback=done;
+        const callback=done,result=readyToLeave()?tray:null;
         dispose();
-        callback(eaten?tray:null);
+        callback(result);
       }
     }else if(phase==='eat'){
       if(elapsed>=1.25){eaten=true;phase='walk';}
@@ -196,8 +197,8 @@ export function createStoryDining({avatar,roommate,chooseFood,leave,breakfast=fa
     button.hidden=!action;
     if(action)label.textContent=action.label;
     const status=phase==='eat'?'Having '+meal+' with '+company+'…':
-      eaten?mealTitle+' finished. Head to the door to leave together.':
-        tray?tray+' is on your tray. '+(breakfast?'Find Taylor’s table on the left.':'Find a table to eat.'):
+      eaten?'Breakfast finished. Head to the door to leave together.':
+        tray?tray+' is on your tray. '+(breakfast?'Find Taylor’s table on the left.':'Head to the door to leave together.'):
           'Walk up to a serving counter to choose '+meal+'.';
     if(message.textContent!==status)message.textContent=status;
     const aspect=renderer.domElement.width/Math.max(1,renderer.domElement.height),height=Math.max(9.2,12/aspect);
