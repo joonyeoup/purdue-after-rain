@@ -1,0 +1,17 @@
+#night-shift{
+  position:absolute;right:16px;bottom:108px;width:min(320px,calc(100vw - 32px));
+  padding:12px 14px;border:1px solid var(--edge);border-radius:11px;
+  background:var(--panel-strong);box-shadow:var(--shadow);pointer-events:auto;
+}
+#night-shift strong{color:var(--gold)}
+#shift-summary,#shift-rec{margin:.35rem 0;font-size:.85rem}
+#night-shift summary{cursor:pointer;font-size:.86rem}
+#night-shift ul{max-height:min(32vh,245px);overflow:auto;margin:.5rem 0;padding-left:1.25rem;font-size:.8rem}
+#night-shift li{padding:.16rem 0}
+#shift-rec{color:#ff9f95}
+#shift-interact{margin-top:.6rem}
+#shift-work{width:min(92vw,490px);pointer-events:auto}
+#shift-work video{width:100%;margin-bottom:12px;background:#151820;border-radius:8px}
+#shift-feedback{color:var(--gold)}
+#shift-feedback:empty{display:none}
+@media(pointer:coarse){#night-shift{bottom:157px}}

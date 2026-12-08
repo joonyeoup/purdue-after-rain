@@ -438,7 +438,7 @@ async function boot(){
   const phiStairs=$('#phi-stairs'), phiDoor=$('#phi-door'), phiEntry=$('#phi-entry'), phiForm=$('#phi-entry-form');
   const walcDoor=$('#walc-test-door'), walcFade=$('#walc-crossing');
   const walcCouchActions=$('#walc-couch-actions');
-  let walcCrossing=null;
+  let walcCrossing=null,nightShift=null;
   const fraternityDialog=$('#fraternity-challenge'), fraternityForm=$('#fraternity-answers');
   let challenger=null;
   const storeDoor=$('#ampm-door'), checkoutButton=$('#ampm-checkout'), shopDialog=$('#ampm-shop');
@@ -2534,7 +2534,7 @@ async function boot(){
     phiDoor.firstChild.textContent=indoors?'Leave Phi Delta Theta ':'Enter Phi Delta Theta ';
     walcDoor.hidden=Boolean(walcCrossing)||(indoorRoom!==walc&&!nearDoor(walc));
     walcDoor.firstElementChild.textContent=indoors?'Leave WALC':'Enter WALC';
-    walcCouchActions.hidden=indoorRoom!==walc||Boolean(walcCrossing)||!walc.nearCouchNpc(position);
+    walcCouchActions.hidden=indoorRoom!==walc||Boolean(walcCrossing)||!import.meta.env?.PROD&&nightShift?.active||!walc.nearCouchNpc(position);
     storeDoor.hidden=!nearDoor(store);
     storeDoor.firstChild.textContent=indoors?'Leave AM:PM ':'Enter AM:PM ';
     checkoutButton.hidden=!canCheckout();
@@ -2679,7 +2679,7 @@ async function boot(){
     nextHud=0;
   }
   function updatePlayer(dt){
-    if(!playing||walcCrossing||story?.modal||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
+    if(!playing||walcCrossing||!import.meta.env?.PROD&&nightShift?.busy||story?.modal||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
     if(ampmArrest!==null){
       const elapsed=runtime-ampmArrest;
       avatar.pose(0,false);
@@ -2787,7 +2787,19 @@ async function boot(){
     aircraft.update(dt,runtime,camera.position,evening,weather,tier,indoors);
     flyable.update(dt,runtime,camera.position,evening,weather,tier,indoors,soundSetting.checked);
     parachute.update(dt,runtime,camera.position,weather,soundSetting.checked);
+    const filming=!import.meta.env?.PROD&&nightShift?.recording&&indoorRoom===walc;
+    if(!import.meta.env?.PROD&&nightShift?.active){
+      if(filming){
+        const [x,z]=nightShift.recordingTarget;
+        camera.position.set(position.x,position.y+1.5,position.z);
+        camera.lookAt(x,walc.floor+.86,z);
+      }
+      nightShift.update(dt);
+    }
+    const avatarVisible=avatar.model.visible;
+    if(filming)avatar.model.visible=false;
     renderer.render(scene,camera);
+    if(filming)avatar.model.visible=avatarVisible;
     if(playing&&runtime>nextHud){nextHud=runtime+.16;hud();}
   }
   function loop(now){
@@ -2874,6 +2886,22 @@ async function boot(){
   status.textContent='Preparing chase visuals…';
   await pete.prepareRender(renderer,camera);
   render(0);
+  if(!import.meta.env?.PROD){
+    const {createNightShift}=await import('./night-shift.js');
+    nightShift=createNightShift({scene,canvas,position,walc,inside:()=>indoorRoom===walc&&!walcCrossing,open,
+      onStart(){
+        start(false);
+        crossDoor(walc,true);
+        walc.censorCouch();
+      },
+      prepareRecording(){
+        clear();velocity.set(0,0,0);
+        walc.censorCouch();
+      },
+      submitReport:()=>walc.fileCouchReport(),
+    });
+    $('#shift-start').disabled=false;
+  }
   progress.value=100;status.textContent='Campus ready';play.disabled=false;playOnline.disabled=false;clearTimeout(timeout);
   if(import.meta.env?.STORY!==false)$('#story-start').disabled=false;
   canvas.addEventListener('webglcontextlost',event=>{
@@ -3021,6 +3049,7 @@ async function boot(){
       snapPhoto:()=>photoMode.snap(),
       phiFloor:()=>indoorRoom===phi?phi.level:null,
       modelPhiDeparted:neighborhood.modelPhi.departed,
+      nightShift:()=>nightShift?.debug(),
       walcTest:()=>({inside:indoorRoom===walc,level:walc.level,...walc.stats()}),
       fraternityGreeters:()=>fraternity.greeters.map(({name,x,y,z})=>({name,x,y,z})),
       firstPerson:()=>firstPerson,

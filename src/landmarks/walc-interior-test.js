@@ -1006,12 +1006,16 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
     return nearby&&!couchDismissed;
   }
 
+  function fileCouchReport(){
+    couchReported=true;
+    couchEncountered=false;
+    clearCouchNpc();
+  }
+
   function respondToCouchNpc(position,report){
     if(!nearCouchNpc(position))return false;
     if(report){
-      couchReported=true;
-      couchEncountered=false;
-      clearCouchNpc();
+      fileCouchReport();
     }else{
       couchDismissed=true;
       couchBlurred=true;
@@ -1066,6 +1070,11 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
     update,
     nearCouchNpc,
     respondToCouchNpc,
+    censorCouch(){
+      couchBlurred=true;
+      if(couchNpc)couchNpc.model.visible=false;
+    },
+    fileCouchReport,
     stairMotion(x,z,y,dz){
       if(!onStairs(x,z)||Math.abs(dz)<.001)return 0;
       const height=y-base-.30;
