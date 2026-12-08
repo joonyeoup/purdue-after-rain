@@ -2271,10 +2271,11 @@ async function boot(){
     [velocity.x,velocity.z]=cushionBoundary(dt,velocity.x,velocity.z);
     const [x,z]=clampPlayable(position.x+velocity.x*dt,position.z+velocity.z*dt);
     const y=position.y+velocity.y*dt;
-    if(walkThroughWalc(x,z)||(!import.meta.env?.PROD&&nightShift?.active&&shiftDistrict.walkThrough(x,z)))return;
-    const previousZ=position.z;
+    if(walkThroughWalc(x,z))return;
+    const previousX=position.x,previousZ=position.z;
     if(!blocked(x,position.z,Math.max(y,position.y)))position.x=x;else velocity.x*=.05;
     if(!blocked(position.x,z,Math.max(y,position.y)))position.z=z;else velocity.z*=.05;
+    if(walkingShift&&shiftDistrict.walkThrough(previousX,previousZ,position.x,position.z))return;
     if(!indoors){fountainRun.resolveCollision(position,velocity);lionInteract.resolveCollision(position,velocity);}
     const building=world.buildingAt(position.x,position.z);
     const roof=building&&position.y>=building.top-.14?building.top+.02:-Infinity;
@@ -3135,6 +3136,7 @@ async function boot(){
       nightShift:()=>nightShift?{...nightShift.debug(),...shiftDistrict.debug(),
         crossing:Boolean(doorCrossing),ambientVisible:ambient.visible,squirrelsVisible:squirrels.visible}:null,
       nightShiftBlocked:(x,z,y)=>blocked(x,z,y??world.ground(x,z)+.30),
+      nightShiftAim(x,z){yaw=Math.atan2(x-position.x,position.z-z);pitch=0;snapCamera=true;},
       walcTest:()=>({inside:indoorRoom===walc,level:walc.level,...walc.stats()}),
       fraternityGreeters:()=>fraternity.greeters.map(({name,x,y,z})=>({name,x,y,z})),
       firstPerson:()=>firstPerson,

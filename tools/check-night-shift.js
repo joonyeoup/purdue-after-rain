@@ -123,22 +123,38 @@ try{
   async function positionAt(x,z,y){
     await page.evaluate(([x,z,y])=>{campusDebug.setPosition(x,z,y);campusDebug.step(14);},[x,z,y]);
   }
-  async function useDoor(label,zone){
-    const button=panel.getByRole('button',{name:label});
-    await button.waitFor();
-    assert.equal(await button.evaluate(element=>{
-      element.click();
-      return campusDebug.nightShift().crossing&&!document.querySelector('#walc-crossing').hidden;
-    }),true);
+  async function walkAhead(x,z,zone){
+    await page.evaluate(([x,z])=>campusDebug.nightShiftAim(x,z),[x,z]);
+    await page.keyboard.down('KeyW');
+    try{
+      await page.waitForFunction(()=>campusDebug.nightShift().crossing&&
+        !document.querySelector('#walc-crossing').hidden,{},{timeout:10000});
+    }finally{
+      await page.keyboard.up('KeyW');
+    }
     await page.waitForFunction(zone=>campusDebug.nightShift().zone===zone&&!campusDebug.nightShift().crossing,zone);
     await page.locator('#walc-crossing').waitFor({state:'hidden'});
   }
+  async function walkDoor(label,zone,side=0){
+    const {door,source}=await page.evaluate(label=>{
+      const district=campusDebug.nightShift();
+      return {door:district.doors.find(door=>door.label===label),source:district.zone};
+    },label);
+    assert.ok(door, label+' at '+source);
+    const [x,z]=door.at,[dx,dz]=door.direction;
+    const y=source==='outdoors'?undefined:source==='passage'?-84.7:-79.7;
+    await positionAt(x-dx*2.4+dz*side,z-dz*2.4-dx*side,y);
+    assert.equal(await page.evaluate(()=>campusDebug.nightShift().crossing),false);
+    await walkAhead(x,z,zone);
+  }
   await positionAt(48,124.9,-61.7);
   assert.equal(await page.evaluate(()=>campusDebug.nightShiftBlocked(48,124.9,-61.7)),true);
-  await positionAt(24.5,135,-61.7);
-  await page.getByRole('button',{name:'Leave WALC'}).click();
-  await page.waitForFunction(()=>campusDebug.nightShift().zone==='outdoors',{},{timeout:15000});
-  await page.locator('#walc-crossing').waitFor({state:'hidden'});
+  await positionAt(25,135,-61.7);
+  await walkAhead(21,135,'outdoors');
+  await positionAt(18.6,135);
+  await walkAhead(24,135,'walc');
+  await positionAt(25,135,-61.7);
+  await walkAhead(21,135,'outdoors');
 
   const walkable=await page.evaluate(()=>{
     const block=(x,z)=>campusDebug.nightShiftBlocked(x,z);
@@ -177,7 +193,7 @@ try{
   assert.deepEqual(await page.evaluate(()=>campusDebug.position()),beforeTravel);
 
   await positionAt(22,47);
-  await useDoor('Enter Mechanical Engineering','mechanical');
+  await walkDoor('Enter Mechanical Engineering','mechanical');
   const benchTitle='Diagnose the training bench';
   await approach('bench');
   await interaction.getByText(benchTitle,{exact:true}).click();
@@ -202,14 +218,14 @@ try{
   await dialog.getByRole('button',{name:'File bench report'}).click();
   await dialog.waitFor({state:'hidden'});
   await positionAt(765,124.5,-79.7);
-  await useDoor('Exit to campus','outdoors');
+  await walkDoor('Exit to campus','outdoors');
   await positionAt(209,63);
-  await useDoor('Enter Brown Family Hall','brown');
+  await walkDoor('Enter Brown Family Hall','brown',1.6);
   await answer('lab-kit','Return a lab kit','Blue sensor kit','Shelf 2');
   await positionAt(800,124.5,-79.7);
-  await useDoor('Exit to campus','outdoors');
+  await walkDoor('Exit to campus','outdoors');
   await positionAt(10.1,395.6);
-  await useDoor('Enter Stewart Center','stewart');
+  await walkDoor('Enter Stewart Center','stewart');
   const deliveryTitle='Deliver the signed event packet';
   await approach('events');
   await interaction.getByText(deliveryTitle,{exact:true}).click();
@@ -222,7 +238,7 @@ try{
   await dialog.waitFor({state:'hidden'});
   assert.equal(await page.evaluate(()=>campusDebug.nightShift().workOrders.delivery.stage),'carrying');
   await positionAt(835,106.6,-79.7);
-  await useDoor('Take the lower passage','passage');
+  await walkDoor('Take the lower passage','passage');
   await page.screenshot({path:'labs/night-shift-lower-passage.png'});
   // Walk the length of the lower level through the actual first-person controls.
   await page.keyboard.down('KeyW');
@@ -236,32 +252,35 @@ try{
   await dialog.getByRole('button',{name:'Scan packet at the Union desk'}).click();
   await panel.getByText(/Stewart pickup.*PMU received/).waitFor({state:'attached'});
   await answer('inventory','Close out Union inventory','Missing radio');
+  await walkDoor('Take the lower passage','passage');
+  await walkDoor('Up to Stewart Center','stewart');
+  await walkDoor('Take the lower passage','passage');
+  await walkDoor('Up to Purdue Memorial Union','union');
   await positionAt(870,124.5,-79.7);
-  await useDoor('Exit to campus','outdoors');
+  await walkDoor('Exit to campus','outdoors');
   assert.ok(Math.abs((await page.evaluate(()=>campusDebug.position()))[0]-214)<.1);
   await panel.getByText('Shift complete · All work orders filed').waitFor();
   assert.equal(await page.evaluate(()=>campusDebug.nightShift().completed.length),13);
   // A new shift can complete the same two-desk job using the outdoor route.
   await page.reload();
   await page.getByRole('button',{name:'Campus Night Shift',exact:true}).click({timeout:60000});
-  await positionAt(24.5,135,-61.7);
-  await page.getByRole('button',{name:'Leave WALC'}).click();
-  await page.locator('#walc-crossing').waitFor({state:'hidden'});
+  await positionAt(25,135,-61.7);
+  await walkAhead(21,135,'outdoors');
   await positionAt(10.1,395.6);
-  await useDoor('Enter Stewart Center','stewart');
+  await walkDoor('Enter Stewart Center','stewart');
   await approach('events');
   await interaction.getByText(deliveryTitle,{exact:true}).click();
   const surfaceCode=(await dialog.locator('.shift-manifest span').textContent()).replace('Packet ','');
   await dialog.getByRole('button',{name:'Pick up '+surfaceCode,exact:true}).click();
   await positionAt(835,124.5,-79.7);
-  await useDoor('Exit to campus','outdoors');
+  await walkDoor('Exit to campus','outdoors');
   assert.equal(await page.evaluate(()=>campusDebug.nightShift().workOrders.delivery.stage),'carrying');
   await positionAt(214,470);
-  await useDoor('Enter Purdue Memorial Union','union');
+  await walkDoor('Enter Purdue Memorial Union','union');
   await answer('events',deliveryTitle,'Scan packet at the Union desk');
   assert.equal(await page.evaluate(()=>campusDebug.nightShift().workOrders.delivery.stage),'delivered');
   assert.deepEqual(errors,[]);
-  console.log('Night Shift missions, both delivery routes, and recorded evidence passed');
+  console.log('Night Shift automatic doors, missions, both delivery routes, and evidence passed');
 }finally{
   await browser?.close();
   server.kill();
