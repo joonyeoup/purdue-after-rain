@@ -65,6 +65,14 @@ try{
   await roomCodeInput.fill(joinCode.toLowerCase());
   await roomCodeInput.press('Enter');
   await expectVisible(lobby.getByText('Code '+joinCode+' · 2 / 8 players'));
+  const thirdPlayer=remote('Minimum player check');
+  await thirdPlayer.wait(packet=>packet[0]==='hello');
+  thirdPlayer.send('join',joinCode,thirdPlayer.name);
+  await expectVisible(lobby.getByText('Code '+joinCode+' · 3 / 8 players'));
+  testHost.send('start');
+  await testHost.wait(packet=>packet[0]==='notice'&&packet[1]==='At least 4 players are needed.');
+  assert.equal(testHost.state[1],'lobby');
+  thirdPlayer.socket.close();
   await lobby.getByRole('button',{name:'Leave room'}).click();
   await expectVisible(lobby.getByRole('button',{name:'Create room'}));
   testHost.socket.close();
@@ -77,6 +85,10 @@ try{
     await guest.wait(packet=>packet[0]==='hello');
     guest.send('join',code,guest.name);
     await expectVisible(lobby.getByText(guest.name,{exact:true}));
+    if(guest===guests[1]){
+      await expectVisible(lobby.getByText('Waiting for at least 4 players.'));
+      assert.equal(await lobby.getByRole('button',{name:'Start round'}).isDisabled(),true);
+    }
   }
   assert.equal(await page.evaluate(()=>campusDebug.nightShift().active),false);
   assert.equal(await page.evaluate(()=>campusDebug.walcTest().inside),false);
@@ -207,15 +219,16 @@ try{
     clearInterval(poseTimer);
   }
   await page.locator('#shift-room-chat').getByRole('button',{name:'Close',exact:true}).click();
-  const departed=guests.pop();
-  departed.send('leave');
-  await page.waitForFunction(()=>campusDebug.nightShift().match.count===3);
   await page.getByRole('button',{name:'Private room',exact:true}).click();
   const restartCursors=guests.map(guest=>guest.cursor());
   await lobby.getByRole('button',{name:'Start round'}).click();
   await page.waitForFunction(()=>campusDebug.nightShift().match?.phase==='playing');
   await Promise.all(guests.map((guest,i)=>guest.wait(packet=>packet[0]==='room'&&packet[2]==='playing',restartCursors[i])));
   const lastKiller=guests.find(guest=>guest.state[5]==='killer');
+  const departure=guests.findIndex(guest=>guest!==lastKiller);
+  const [departed]=guests.splice(departure,1);
+  departed.send('leave');
+  await page.waitForFunction(()=>campusDebug.nightShift().match.count===3);
   const lastVictim=guests.find(guest=>guest!==lastKiller);
   const resetCounts=guests.map(guest=>guest.cursor());
   await page.evaluate(()=>{
@@ -245,7 +258,7 @@ try{
     await context.close();
     await recording.saveAs(videoDir+'/night-shift-beta-full.webm');
   }
-  console.log('Pre-spawn lobby, room code, range check, discoverable body, report rules, text chat, private ballot, crew victory, parity win and lobby return passed');
+  console.log('Four-player minimum, pre-spawn lobby, room code, range check, discoverable body, report rules, text chat, private ballot, crew victory, parity win and lobby return passed');
 }finally{
   for(const {socket} of remotes)socket.terminate();
   server.kill();

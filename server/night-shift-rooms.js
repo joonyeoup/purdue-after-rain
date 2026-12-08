@@ -1,8 +1,9 @@
 import { randomInt,randomUUID } from 'node:crypto';
 import { chatInterval,chatText } from '../src/chat-rules.js';
 import { shiftVents,shiftVentRange } from '../src/night-shift-vents.js';
+import { nightShiftMinPlayers,nightShiftMaxPlayers } from '../src/night-shift-room-rules.js';
 
-const roomCap=8,roomMin=3,attackRange=2.4,reportRange=2,roundTime=8*60*1000,meetingTime=45_000;
+const attackRange=2.4,reportRange=2,roundTime=8*60*1000,meetingTime=45_000;
 const zones=new Set(['outdoors','transition','main','upper','third','basement','mechanical','brown','stewart','union','passage']);
 
 function cleanName(name){
@@ -134,7 +135,7 @@ export function attachNightShiftRooms(wss,now=Date.now){
     }else if(typeof request==='string'&&/^[A-Z0-9]{5}$/.test(request)){
       room=rooms.get(request);
     }
-    if(!room||!['lobby','ended'].includes(room.phase)||room.members.size>=roomCap){
+    if(!room||!['lobby','ended'].includes(room.phase)||room.members.size>=nightShiftMaxPlayers){
       send(peer,['notice','That room is unavailable. Check the code or wait for the next round.']);return;
     }
     const base=cleanName(name)||'Boiler';
@@ -149,7 +150,7 @@ export function attachNightShiftRooms(wss,now=Date.now){
   function start(peer){
     const room=peer.room;
     if(!room||peer.id!==room.host||!['lobby','ended'].includes(room.phase))return;
-    if(room.members.size<roomMin){send(peer,['notice','At least three players are needed.']);return;}
+    if(room.members.size<nightShiftMinPlayers){send(peer,['notice','At least '+nightShiftMinPlayers+' players are needed.']);return;}
     const players=[...room.members.values()],killer=players[randomInt(players.length)];
     for(const player of players){
       player.role=player===killer?'killer':'crew';player.alive=true;player.lastSwing=-Infinity;player.lastVent=-Infinity;player.pose=null;

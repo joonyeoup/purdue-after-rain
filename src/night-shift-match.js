@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { person } from './people.js';
+import { nightShiftMinPlayers,nightShiftMaxPlayers } from './night-shift-room-rules.js';
 
 const jackets=['#957069','#7a97a3','#6e8169','#be9b68','#77648e','#a27458'];
 const hammerMat=new T.MeshLambertMaterial({color:'#373f49'});
@@ -82,9 +83,9 @@ export function createNightShiftMatch({scene,avatar,position,zone,open,clear,blo
     const waiting=get('shift-lobby-waiting');
     waiting.hidden=!room;
     get('shift-lobby-setup').hidden=Boolean(room);
-    message.textContent=room?'Code '+code+' · '+count+' / 8 players':'Create a room or enter a code to join one.';
+    message.textContent=room?'Code '+code+' · '+count+' / '+nightShiftMaxPlayers+' players':'Create a room or enter a code to join one. You need at least '+nightShiftMinPlayers+' players.';
     get('shift-share-code').textContent=code??'';
-    get('shift-lobby-hint').textContent=count<3?'Waiting for at least 3 players.':
+    get('shift-lobby-hint').textContent=count<nightShiftMinPlayers?'Waiting for at least '+nightShiftMinPlayers+' players.':
       host?'Start when everyone is ready.':'The host will start the round.';
     get('shift-lobby-roster').replaceChildren(...members.map(([memberId,name])=>{
       const item=document.createElement('li');
@@ -98,7 +99,7 @@ export function createNightShiftMatch({scene,avatar,position,zone,open,clear,blo
       phase==='meeting'?(alive?'Meeting · Vote for the impostor':'Meeting · Spectating'):
       phase==='ended'?(alive?'':'Eliminated · ')+(winner==='killer'?'Impostor won':'Crew won'):room?'Room '+code+' · Waiting for players':'';
     start.hidden=!host||!['lobby','ended'].includes(phase);
-    start.disabled=count<3;
+    start.disabled=count<nightShiftMinPlayers;
     leave.hidden=!room;
     chatButton.hidden=!room;
     hammer.hidden=phase!=='playing'||role!=='killer'||!alive;
