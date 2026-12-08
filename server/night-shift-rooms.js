@@ -131,8 +131,8 @@ export function attachNightShiftRooms(wss,now=Date.now){
     resume(room);
   }
   function pose(peer,packet,time){
-    const [,zone,x,y,z,heading]=packet;
-    if(peer.room.phase!=='playing'||packet.length!==6||!zones.has(zone)||![x,y,z,heading].every(Number.isFinite)||
+    const [,zone,x,y,z,heading,working=false]=packet;
+    if(peer.room.phase!=='playing'||(packet.length!==6&&packet.length!==7)||typeof working!=='boolean'||!zones.has(zone)||![x,y,z,heading].every(Number.isFinite)||
       Math.abs(x)>1200||y< -90||y>100||Math.abs(z)>600||Math.abs(heading)>Math.PI||time-peer.poseAt<90)return;
     const room=peer.room;
     const previousZone=peer.pose?.zone;
@@ -141,7 +141,7 @@ export function attachNightShiftRooms(wss,now=Date.now){
     for(const other of room.members.values()){
       if(other===peer)continue;
       if(zone!=='transition'&&other.pose?.zone===zone&&peer.alive){
-        send(other,['pose',peer.id,x,y,z,heading,peer.color]);
+        send(other,['pose',peer.id,x,y,z,heading,peer.color,working]);
       }else if(other.pose?.zone===previousZone)send(other,['left',peer.id]);
     }
   }

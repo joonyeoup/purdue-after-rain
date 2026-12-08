@@ -21,14 +21,15 @@ function remote(name){
     if(kind==='hello')player.id=parts[0];
     if(kind==='room')player.state=parts;
   });
-  player.wait=async predicate=>{
+  player.wait=async (predicate,after=0)=>{
     for(let attempt=0;attempt<200;attempt++){
-      const match=packets.find(predicate);
+      const match=packets.slice(after).find(predicate);
       if(match)return match;
       await new Promise(resolve=>setTimeout(resolve,25));
     }
     throw Error(name+' did not receive the expected packet');
   };
+  player.cursor=()=>packets.length;
   remotes.push(player);
   return player;
 }
@@ -86,6 +87,24 @@ try{
   },150);
   try{
     await page.waitForFunction(()=>campusDebug.nightShift().match.peers===3);
+    await page.evaluate(()=>campusDebug.setPosition(28,141.1,-61.7));
+    await page.getByRole('button',{name:'Calibrate the classroom projector',exact:true}).click();
+    const task=page.getByRole('dialog',{name:'Calibrate the classroom projector'});
+    await expectVisible(task);
+    if(hostIsImpostor)await expectVisible(task.getByRole('button',{name:'Stop pretending'}));
+    else await expectVisible(task.getByRole('button',{name:'Save calibration'}));
+    await witnesses[0].wait(packet=>packet[0]==='pose'&&packet[1]===hostId&&packet[7]===true);
+    const afterWork=witnesses[0].cursor();
+    if(hostIsImpostor)await task.getByRole('button',{name:'Stop pretending'}).click();
+    else await task.getByRole('button',{name:'Close',exact:true}).click();
+    await witnesses[0].wait(packet=>packet[0]==='pose'&&packet[1]===hostId&&packet[4]===141.1&&packet[7]===false,afterWork);
+    assert.deepEqual(await page.evaluate(()=>campusDebug.nightShift().completed),[]);
+    console.log('Visible work animation signal verified for '+(hostIsImpostor?'impostor cover':'crew work'));
+    await page.evaluate(()=>{
+      campusDebug.setPosition(28.5,135,-61.7);
+      campusDebug.nightShiftAim(35,135);
+    });
+
     if(hostIsImpostor){
       await page.keyboard.press('KeyX');
       await expectVisible(page.getByText('Move closer to a crew member.'));

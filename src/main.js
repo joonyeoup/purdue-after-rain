@@ -2970,6 +2970,7 @@ async function boot(){
     });
     const shiftZone=()=>doorCrossing?'transition':indoorRoom===walc?walc.level:indoorRoom?.id??'outdoors';
     shiftMatch=createNightShiftMatch({scene,avatar,position,zone:shiftZone,open,clear,blocked,
+      working:()=>nightShift.busy,
       launch(restart){
         if(!nightShift.active)nightShift.start();
         else if(restart){
@@ -2979,7 +2980,7 @@ async function boot(){
         }
       },
     });
-    nightShift=createNightShift({scene,canvas,position,headingForCart:()=>avatar.model.rotation.y,zone:shiftZone,open,
+    nightShift=createNightShift({scene,canvas,position,headingForCart:()=>avatar.model.rotation.y,zone:shiftZone,open,coverMode:()=>shiftMatch.isImpostor,
       onStart(){
         start(false);
         document.body.classList.add('night-shift');

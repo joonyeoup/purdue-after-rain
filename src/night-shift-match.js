@@ -7,7 +7,7 @@ const gripMat=new T.MeshLambertMaterial({color:'#b07342'});
 const handleGeometry=new T.CylinderGeometry(.028,.034,.61,8);
 const headGeometry=new T.BoxGeometry(.28,.14,.15);
 
-export function createNightShiftMatch({scene,avatar,position,zone,open,clear,blocked,launch}){
+export function createNightShiftMatch({scene,avatar,position,zone,open,clear,blocked,working,launch}){
   const get=id=>document.getElementById(id);
   const lobby=get('shift-lobby'),chat=get('shift-room-chat');
   const roomCode=get('shift-room-code'),nameInput=get('shift-room-name');
@@ -165,7 +165,7 @@ export function createNightShiftMatch({scene,avatar,position,zone,open,clear,blo
     if(event==='meeting')presentMeeting(...args);
     if(event==='verdict')verdict(...args);
     if(event==='pose'){
-      const [peerId,x,y,z,heading,color]=args;
+      const [peerId,x,y,z,heading,color,isWorking]=args;
       if(!peers.has(peerId)){
         const actor=person(jackets[color],'#bc8663',color);
         actor.model.position.set(x,y,z);
@@ -176,6 +176,7 @@ export function createNightShiftMatch({scene,avatar,position,zone,open,clear,blo
       peer.downAt=0;
       peer.target.set(x,y,z);
       peer.heading=heading;
+      peer.working=isWorking;
     }
     if(event==='left'){
       const peer=peers.get(args[0]);
@@ -220,7 +221,7 @@ export function createNightShiftMatch({scene,avatar,position,zone,open,clear,blo
     });
   }
   function strike(){
-    if(hammer.hidden||performance.now()-lastStrike<2200)return;
+    if(hammer.hidden||working()||performance.now()-lastStrike<2200)return;
     let target,best=2.4;
     for(const [peerId,{actor,downAt}] of peers){
       if(downAt)continue;
@@ -239,20 +240,24 @@ export function createNightShiftMatch({scene,avatar,position,zone,open,clear,blo
     const time=performance.now(),here=zone();
     if(here!==previousZone){clearPeers();previousZone=here;lastPose=0;}
     updateMeetingClock();
+    const onTask=room.phase==='playing'&&room.alive&&working();
     if(room.phase==='playing'&&time-lastPose>135){
       const heading=avatar.model.rotation.y;
-      send('pose',here,position.x,position.y,position.z,Math.atan2(Math.sin(heading),Math.cos(heading)));
+      send('pose',here,position.x,position.y,position.z,Math.atan2(Math.sin(heading),Math.cos(heading)),onTask);
       lastPose=time;
     }
     if(feedback.textContent&&time-lastFeedback>5000)feedback.textContent='';
-    for(const [peerId,{actor,target,heading,downAt}] of peers){
+    const hand=Math.sin(time*.007)*.10;
+    for(const [peerId,{actor,target,heading,downAt,working:isWorking}] of peers){
       if(downAt&&time-downAt>730){removePeer(peerId);continue;}
       const moving=actor.model.position.distanceToSquared(target)>.01;
       actor.model.position.lerp(target,Math.min(1,dt*11));
       actor.model.rotation.y=heading;
       actor.model.rotation.z=downAt?Math.min(1,(time-downAt)/520)*1.37:0;
       actor.pose(time/1000,moving&&!downAt);
+      if(isWorking&&!downAt)actor.gesture(-.72+hand,-.84-hand,.10,-.10);
     }
+    if(onTask)avatar.gesture(-.72+hand,-.84-hand,.10,-.10);
     for(const [peerId,{prop,actor,started}] of swings){
       const t=(time-started)/520;
       if(t>=1){removeSwing(peerId);continue;}
@@ -282,6 +287,7 @@ export function createNightShiftMatch({scene,avatar,position,zone,open,clear,blo
   };
   sync();
   return {update,strike,showChat,get busy(){return room?.phase==='meeting'||lobby.open||chat.open;},
+    get isImpostor(){return room?.role==='killer'&&room.phase!=='lobby';},
     get eliminated(){return Boolean(room&&!room.alive);},
     debug:()=>room?{...room,peers:peers.size}:null};
 }

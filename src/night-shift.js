@@ -72,7 +72,7 @@ function projectorRig(){
   return model;
 }
 
-export function createNightShift({scene,canvas,position,headingForCart,zone,open,prepareRecording,submitReport,onStart}){
+export function createNightShift({scene,canvas,position,headingForCart,zone,open,coverMode,prepareRecording,submitReport,onStart}){
   const panel=document.querySelector('#night-shift');
   const modal=document.querySelector('#shift-work');
   const list=panel.querySelector('ul');
@@ -112,6 +112,7 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
   scene.add(projector);
   const receipts=new Map();
   let active=false,carrying=false,clip=null,recording=null,note='',startedAt=0;
+  let cover=false;
   function stamp(){
     const seconds=Math.floor((performance.now()-startedAt)/1000);
     const pad=value=>String(value).padStart(2,'0');
@@ -123,6 +124,7 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
     updateNote:line=>{note=line;updateList();},
   });
   function stationFor(job){
+    if(cover)return job.station;
     if(job.id==='report'&&clip)return desk;
     if(job.id==='cart'&&carrying)return cartEnd;
     if(job.id==='events'&&work.packetCarried)return packetDrop;
@@ -133,6 +135,7 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
     return zone()===floor&&Math.hypot(position.x-x,position.z-z)<1.65;
   }
   function pendingAtPlayer(){
+    if(cover)return jobs.find(nearby);
     const incident=jobs.at(-1);
     if(clip&&!receipts.has(incident.id)&&nearby(incident))return incident;
     return jobs.find(job=>!receipts.has(job.id)&&nearby(job));
@@ -146,10 +149,10 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
     return floorNames[job.station[0]];
   }
   function updateList(){
-    summary.textContent=receipts.size===jobs.length?'Shift complete · All work orders filed':
+    summary.textContent=cover?'Fake work orders · Use them as cover':receipts.size===jobs.length?'Shift complete · All work orders filed':
       receipts.size+' / '+jobs.length+' done'+(note?' · '+note:'');
     list.replaceChildren(...jobs.map(job=>{
-      const li=document.createElement('li'), receipt=receipts.get(job.id);
+      const li=document.createElement('li'), receipt=cover?null:receipts.get(job.id);
       li.textContent=receipt?'✓ '+job.title+' · '+receipt:job.title+' · '+location(job);
       return li;
     }));
@@ -246,7 +249,11 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
   function interact(){
     const job=pendingAtPlayer();
     if(!job||recording||modal.open)return;
-    if(job.id==='report')report(job);
+    if(cover){
+      show(job.title,'Pretend to work here while the others are nearby.',[
+        button('Stop pretending',()=>modal.close()),
+      ]);
+    }else if(job.id==='report')report(job);
     else if(job.id==='cart'){
       show(job.title,carrying?'This is the marked return spot next to the admin desk.':'Pick up the cart here and return it to the marked spot by the second-floor desk.',[
         button(carrying?'Return cart':'Pick up cart',()=>{
@@ -279,6 +286,12 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
     recordingTarget:[59.99,137.1],
     update(dt){
       if(!active)return;
+      const nextCover=coverMode();
+      if(nextCover!==cover){
+        cover=nextCover;
+        modal.close();
+        updateList();
+      }
       work.pollBench();
       if(recording){
         if(zone()!=='third')recording.failed=true;
@@ -288,12 +301,12 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
       const currentZone=zone();
       const job=!recording?pendingAtPlayer():null;
       nearbyButton.hidden=!job;
-      if(job)nearbyButton.textContent=job.id==='report'&&clip?'Show video to admin':job.title;
+      if(job)nearbyButton.textContent=!cover&&job.id==='report'&&clip?'Show video to admin':job.title;
       // Highlight the nearest unfinished station on the current floor.
       let closest=null,distance=Infinity;
       for(const work of jobs){
         const [floor,x,z]=stationFor(work);
-        if(floor!==currentZone||receipts.has(work.id))continue;
+        if(floor!==currentZone||(!cover&&receipts.has(work.id)))continue;
         const d=Math.hypot(position.x-x,position.z-z);
         if(d<distance){distance=d;closest=[floor,x,z];}
       }
@@ -311,7 +324,7 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
       }
       projector.visible=currentZone==='main';
     },
-    debug:()=>({active,carrying,hasClip:Boolean(clip),recording:Boolean(recording),
+    debug:()=>({active,cover,carrying,hasClip:Boolean(clip),recording:Boolean(recording),
       cartPosition:cart.position.toArray(),projectorVisible:projector.visible,
       workOrders:work.debug(),
       completed:[...receipts.keys()],stations:jobs.map(job=>({id:job.id,at:stationFor(job)}))}),
