@@ -330,7 +330,10 @@ export function createNightShiftMatch({scene,avatar,position,zone,open,clear,blo
   });
   chat.addEventListener('cancel',event=>{if(meeting)event.preventDefault();});
   get('shift-room-create').onclick=()=>connect('create');
-  get('shift-room-join').onclick=()=>connect('join');
+  get('shift-room-join-form').onsubmit=event=>{
+    event.preventDefault();
+    connect('join');
+  };
   start.onclick=()=>send('start');
   leave.onclick=()=>socket?.close();
   hammer.onclick=strike;

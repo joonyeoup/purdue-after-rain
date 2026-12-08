@@ -276,7 +276,6 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
     updateList();
     onStart();
   }
-  document.querySelector('#shift-start').onclick=start;
   return {
     start,
     resetIncident(){

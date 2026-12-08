@@ -3008,7 +3008,6 @@ async function boot(){
       },
       submitReport:()=>walc.fileCouchReport(),
     });
-    $('#shift-start').disabled=false;
     $('#shift-beta').disabled=false;
   }
   progress.value=100;status.textContent='Campus ready';play.disabled=false;playOnline.disabled=false;clearTimeout(timeout);
@@ -3158,6 +3157,7 @@ async function boot(){
       snapPhoto:()=>photoMode.snap(),
       phiFloor:()=>indoorRoom===phi?phi.level:null,
       modelPhiDeparted:neighborhood.modelPhi.departed,
+      startNightShift:()=>nightShift.start(),
       nightShift:()=>nightShift?{...nightShift.debug(),...shiftDistrict.debug(),
         crossing:Boolean(doorCrossing),match:shiftMatch.debug(),ambientVisible:ambient.visible,squirrelsVisible:squirrels.visible}:null,
       nightShiftBlocked:(x,z,y)=>blocked(x,z,y??world.ground(x,z)+.30),

@@ -17,7 +17,7 @@
 <p>Cross campus on foot, swing above State Street, or catch the bus down to the Levee.</p>
 <label class="major-choice" for="title-major">Your major<select id="title-major"></select></label>
 <div class="title-character-row"><button id="title-character" type="button">Customize character <span id="title-character-summary"></span></button></div>
-<div class="play-options"><button id="play" class="primary" disabled>Explore campus</button><button id="play-online" disabled>Play online</button><!-- night-shift-dev --><button id="shift-start" type="button" disabled>Campus Night Shift</button><button id="shift-beta" type="button" disabled>Night Shift Beta</button><!-- /night-shift-dev --><!-- story-dev --><button id="story-start" disabled>Story Mode</button><!-- /story-dev --></div>
+<div class="play-options"><button id="play" class="primary" disabled>Explore campus</button><button id="play-online" disabled>Play online</button><!-- night-shift-dev --><button id="shift-beta" type="button" disabled>Night Shift Beta</button><!-- /night-shift-dev --><!-- story-dev --><button id="story-start" disabled>Story Mode</button><!-- /story-dev --></div>
 <div id="loading" role="status"><progress max="100" value="5"></progress><span>Preparing campus…</span></div>
 </main>
 <!-- night-shift-dev -->
@@ -30,12 +30,15 @@
   <p id="shift-room-message" role="status"></p>
   <div id="shift-lobby-setup">
     <label>Player name <input id="shift-room-name" maxlength="22" autocomplete="off"></label>
+    <form id="shift-room-join-form" class="shift-join-row">
+      <label for="shift-room-code">Room code</label>
+      <div class="shift-join-controls">
+        <input id="shift-room-code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE">
+        <button id="shift-room-join" type="submit" class="primary">Join room</button>
+      </div>
+    </form>
     <div class="dialog-actions">
-      <button id="shift-room-create" type="button" class="primary">Create room</button>
-    </div>
-    <div class="shift-join-row">
-      <label>Room code <input id="shift-room-code" maxlength="5" autocomplete="off" spellcheck="false"></label>
-      <button id="shift-room-join" type="button">Join room</button>
+      <button id="shift-room-create" type="button">Create room</button>
     </div>
   </div>
   <section id="shift-lobby-waiting" hidden aria-label="Room roster">
@@ -52,7 +55,7 @@
 <section id="hud" hidden aria-label="Campus status">
 <!-- night-shift-dev -->
 <aside id="night-shift" aria-label="Night Shift work orders" hidden>
-  <strong>Campus Night Shift</strong>
+  <strong>Night Shift Beta</strong>
   <p id="shift-zone"></p>
   <p id="shift-summary" role="status"></p>
   <details><summary>Work orders</summary><ul></ul></details>

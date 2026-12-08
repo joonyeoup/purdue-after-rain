@@ -21,7 +21,8 @@ try{
   page.on('pageerror',error=>errors.push(error.message));
   await page.addInitScript(()=>localStorage.setItem('purdue-quality','Low'));
   await page.goto('http://127.0.0.1:'+port);
-  await page.getByRole('button',{name:'Campus Night Shift',exact:true}).click({timeout:120000});
+  await page.waitForFunction(()=>typeof window.campusDebug?.startNightShift==='function',null,{timeout:120000});
+  await page.evaluate(()=>campusDebug.startNightShift());
   assert.equal(await page.evaluate(()=>campusDebug.walcTest().inside),true);
   assert.equal(await page.evaluate(()=>campusDebug.nightShift().ambientVisible),false);
   assert.equal(await page.evaluate(()=>campusDebug.walcTest().administratorPresent),false);
@@ -295,7 +296,8 @@ try{
   assert.equal(await page.evaluate(()=>campusDebug.nightShift().completed.length),13);
   // A new shift can complete the same two-desk job using the outdoor route.
   await page.reload();
-  await page.getByRole('button',{name:'Campus Night Shift',exact:true}).click({timeout:120000});
+  await page.waitForFunction(()=>typeof window.campusDebug?.startNightShift==='function',null,{timeout:120000});
+  await page.evaluate(()=>campusDebug.startNightShift());
   await positionAt(25,135,-61.7);
   await walkAhead(21,135,'outdoors');
   await positionAt(10.1,395.6);
