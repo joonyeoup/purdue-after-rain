@@ -69,6 +69,15 @@ function doorFace(model,z){
   }
 }
 
+const thresholdHalfWidth=1.48,thresholdHalfDepth=.88;
+function markThreshold(group,x,y,z,[dx,dz]){
+  const angle=Math.atan2(dx,dz);
+  const mat=box(group,'#302e2d',thresholdHalfWidth*2,.035,thresholdHalfDepth*2,x,y+.025,z);
+  mat.rotation.y=angle;
+  const edge=box(group,'#d7ac60',thresholdHalfWidth*2,.045,.16,x-dx*.79,y+.038,z-dz*.79);
+  edge.rotation.y=angle;
+}
+
 function buildHall(scene,building){
   const {id,name,base:[x,z],taskRoom,sideRoom,wall,floor,tunnel}=building;
   const model=new T.Group();
@@ -110,10 +119,12 @@ function buildHall(scene,building){
   light.position.set(0,2.72,0);
   model.add(light);
   const portals=[{label:'Exit to campus',at:[x,z+9.7],direction:[0,1],out:building}];
+  markThreshold(model,0,0,9.7,[0,1]);
   if(tunnel){
     doorFace(model,-10.64);
     label(model,'Lower passage',-.16,2.67,-10.55,3.25);
     portals.push({label:'Take the lower passage',at:[x,z-9.4],direction:[0,-1],to:'passage',end:id});
+    markThreshold(model,0,0,-9.4,[0,-1]);
   }
   return {id,name,model,floor:shiftRoomFloor,spawn:[x,z+7.2],lookAt:[x,z],portals,
     blocked(px,pz){const lx=px-x,lz=pz-z;return Math.abs(lx)>8.55||Math.abs(lz)>10.55||
@@ -140,6 +151,8 @@ function buildPassage(scene){
   }
   doorFace(model,-19.62);
   doorFace(model,19.62);
+  markThreshold(model,0,0,-18,[0,-1]);
+  markThreshold(model,0,0,18,[0,1]);
   label(model,'Stewart Center',0,2.64,-19.57,3.9);
   label(model,'Purdue Memorial Union',0,2.64,19.57,4.6).rotation.y=Math.PI;
   const sign=label(model,'Stewart  ←     →  Union',3.23,2.08,0,3.8);
@@ -227,10 +240,18 @@ export function createShiftDistrict({scene,ground,position,room,cross,canCross,o
   const entrances=new T.Group();entrances.name='Night Shift building entrances';entrances.visible=false;scene.add(entrances);
   for(const building of shiftBuildings){
     const [x,z]=building.outside;
+    const [dx,dz]=building.direction;
     const y=ground(x,z);
-    box(entrances,'#ad9360',.08,1.85,.08,x-.6,y+.925,z);
-    label(entrances,building.name,x-.6,y+1.91,z,2.6);
-    box(entrances,'#dbad57',1.0,.032,1.0,x,y+.04,z);
+    const face=Math.atan2(-dx,-dz);
+    markThreshold(entrances,x,y,z,building.direction);
+    for(const side of [-1,1]){
+      box(entrances,'#97713f',.17,2.3,.18,x+side*1.55*dz,y+1.16,z-side*1.55*dx);
+    }
+    box(entrances,'#9d773f',3.28,.16,.22,x,y+2.32,z).rotation.y=face;
+    for(const side of [-1,1]){
+      const header=label(entrances,building.name,x+side*dx*.14,y+2.50,z+side*dz*.14,2.96);
+      header.rotation.y=face+(side===1?Math.PI:0);
+    }
   }
   const walcGate=new T.Group();walcGate.visible=false;scene.add(walcGate);
   box(walcGate,'#bd9450',3.7,.25,.22,48,-61.1,124.95);
@@ -280,13 +301,16 @@ export function createShiftDistrict({scene,ground,position,room,cross,canCross,o
     }
     return cross(target,next,next.spawn,next.lookAt);
   }
-  function walkThrough(nextX,nextZ){
+  function walkThrough(fromX,fromZ,nextX,nextZ){
+    const stepX=nextX-fromX,stepZ=nextZ-fromZ;
+    if(Math.hypot(stepX,stepZ)<.002)return false;
     for(const target of currentDoors()){
       const [x,z]=target.at,[dx,dz]=target.direction;
-      const px=position.x-x,pz=position.z-z,nx=nextX-x,nz=nextZ-z;
-      if(Math.abs(nx*dz-nz*dx)<.86&&px*dx+pz*dz<=0&&nx*dx+nz*dz>0&&Math.hypot(px,pz)<1.4){
-        return useDoor(target);
-      }
+      const nx=nextX-x,nz=nextZ-z;
+      if(Math.abs(nx*dz-nz*dx)>thresholdHalfWidth||Math.abs(nx*dx+nz*dz)>thresholdHalfDepth)continue;
+      const closer=Math.hypot(nx,nz)<Math.hypot(fromX-x,fromZ-z)-.001;
+      const forward=stepX*dx+stepZ*dz>.002;
+      if(closer||forward)return useDoor(target);
     }
     return false;
   }
@@ -317,6 +341,6 @@ export function createShiftDistrict({scene,ground,position,room,cross,canCross,o
       if(zoneLabel.textContent!==text)zoneLabel.textContent=text;
     },
     debug:()=>({zone:room()?.id??'outdoors',boundary:shiftDistrictOutline,buildings:shiftBuildings,
-      doors:room()?.portals??[]}),
+      doors:currentDoors()}),
   };
 }
