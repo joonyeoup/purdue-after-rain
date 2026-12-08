@@ -2,7 +2,7 @@ import { randomInt,randomUUID } from 'node:crypto';
 import { chatInterval,chatText } from '../src/chat-rules.js';
 import { shiftVents,shiftVentRange } from '../src/night-shift-vents.js';
 
-const roomCap=8,roomMin=3,attackRange=2.4,roundTime=8*60*1000,meetingTime=45_000;
+const roomCap=8,roomMin=3,attackRange=2.4,reportRange=2,roundTime=8*60*1000,meetingTime=45_000;
 const zones=new Set(['outdoors','transition','main','upper','third','basement','mechanical','brown','stewart','union','passage']);
 
 function cleanName(name){
@@ -18,7 +18,7 @@ export function attachNightShiftRooms(wss,now=Date.now){
     for(const peer of room.members.values())send(peer,packet);
   }
   function roster(room){
-    const members=[...room.members.values()].map(p=>[p.id,p.name,p.alive]);
+    const members=[...room.members.values()].map(p=>[p.id,p.name]);
     for(const peer of room.members.values()){
       send(peer,['room',room.code,room.phase,peer.id===room.host,room.members.size,
         room.winner,peer.role,peer.alive,members]);
@@ -26,6 +26,7 @@ export function attachNightShiftRooms(wss,now=Date.now){
   }
   function finish(room,winner){
     room.phase='ended';room.winner=winner;room.meeting=null;
+    clearBodies(room);
     clearTimeout(room.timer);
     roster(room);
   }
@@ -46,22 +47,38 @@ export function attachNightShiftRooms(wss,now=Date.now){
     room.timer.unref();
     roster(room);
   }
-  function beginMeeting(room,target){
+  function sendBody(peer,body){
+    const {id,x,y,z,heading,color}=body;
+    send(peer,['body',id,x,y,z,heading,color]);
+  }
+  function clearBodies(room){
+    if(!room.bodies.size)return;
+    room.bodies.clear();
+    broadcast(room,['clear-bodies']);
+  }
+  function reportBody(peer,bodyId,time){
+    const room=peer.room,body=room.bodies.get(bodyId),pose=peer.pose;
+    if(room.phase!=='playing'||!peer.alive||!body||!pose||pose.zone!==body.zone||
+      time-peer.poseAt>1200||Math.abs(pose.y-body.y)>.9||Math.hypot(pose.x-body.x,pose.z-body.z)>reportRange)return;
+    beginMeeting(room,body,peer);
+  }
+  function beginMeeting(room,target,reporter){
     clearTimeout(room.timer);
     room.remaining=Math.max(0,room.deadline-now());
     room.phase='meeting';
-    room.meeting={victim:target.name,deadline:now()+meetingTime,votes:new Map()};
+    clearBodies(room);
+    room.meeting={victim:target.name,reporter:reporter.name,deadline:now()+meetingTime,votes:new Map()};
     room.timer=setTimeout(()=>resolveMeeting(room),meetingTime);
     room.timer.unref();
     roster(room);
     updateMeeting(room);
   }
   function updateMeeting(room){
-    const {victim,deadline,votes}=room.meeting;
+    const {victim,reporter,deadline,votes}=room.meeting;
     const candidates=[...room.members.values()].filter(p=>p.alive).map(p=>[p.id,p.name]);
     if(votes.size>=candidates.length){resolveMeeting(room);return;}
     for(const peer of room.members.values()){
-      send(peer,['meeting',victim,Math.max(0,deadline-now()),candidates,votes.size,votes.get(peer.id)??null]);
+      send(peer,['meeting',victim,Math.max(0,deadline-now()),candidates,votes.size,votes.get(peer.id)??null,reporter]);
     }
   }
   function resolveMeeting(room){
@@ -112,7 +129,7 @@ export function attachNightShiftRooms(wss,now=Date.now){
       if(rooms.size>=24){send(peer,['notice','All test rooms are in use.']);return;}
       let code;
       do{code=randomInt(0,36**5).toString(36).toUpperCase().padStart(5,'0');}while(rooms.has(code));
-      room={code,host:peer.id,members:new Map(),phase:'lobby',winner:null};
+      room={code,host:peer.id,members:new Map(),bodies:new Map(),phase:'lobby',winner:null};
       rooms.set(code,room);
     }else if(typeof request==='string'&&/^[A-Z0-9]{5}$/.test(request)){
       room=rooms.get(request);
@@ -148,6 +165,9 @@ export function attachNightShiftRooms(wss,now=Date.now){
     const previousZone=peer.pose?.zone;
     peer.poseAt=time;
     peer.pose={zone,x,y,z,heading};
+    if(zone!==previousZone){
+      for(const body of room.bodies.values())if(body.zone===zone)sendBody(peer,body);
+    }
     for(const other of room.members.values()){
       if(other===peer)continue;
       if(zone!=='transition'&&other.pose?.zone===zone&&peer.alive){
@@ -167,7 +187,11 @@ export function attachNightShiftRooms(wss,now=Date.now){
     for(const player of room.members.values()){
       if(player.pose?.zone===from.zone||player===peer||player===target)send(player,['hammer',peer.id,target.id]);
     }
-    if(!checkParity(room))beginMeeting(room,target);
+    if(checkParity(room))return;
+    const body={...to,id:target.id,name:target.name,color:target.color};
+    room.bodies.set(body.id,body);
+    for(const player of room.members.values())if(player.pose?.zone===body.zone)sendBody(player,body);
+    roster(room);
   }
   function useVent(peer,destination,time){
     const room=peer.room,pose=peer.pose;
@@ -195,6 +219,7 @@ export function attachNightShiftRooms(wss,now=Date.now){
     if(!peer.room)return;
     if(kind==='start'){start(peer);return;}
     if(kind==='vent'&&typeof value==='string'){useVent(peer,value,time);return;}
+    if(kind==='report'&&typeof value==='string'){reportBody(peer,value,time);return;}
     if(kind==='vote'&&typeof value==='string'){vote(peer,value);return;}
     if(kind==='pose'){pose(peer,packet,time);return;}
     if(kind==='hammer'&&typeof value==='string'){strike(peer,value,time);return;}

@@ -150,12 +150,29 @@ try{
     await page.waitForTimeout(videoDir?1500:480);
     if(hostIsImpostor)await page.getByRole('button',{name:'Swing hammer'}).click();
     else killer.send('hammer',victim.id);
+    await page.waitForFunction(()=>campusDebug.nightShift().match.bodies===1);
+    assert.equal(await page.evaluate(()=>campusDebug.nightShift().match.phase),'playing');
     const meeting=page.getByRole('dialog',{name:'Elimination meeting'});
-    await expectVisible(meeting.getByText(new RegExp(victim.name+' was eliminated')));
+    assert.equal(await meeting.isVisible(),false);
+    const witness=witnesses[0];
+    positions.set(witness,39);
+    await page.evaluate(()=>campusDebug.setPosition(27,135,-61.7));
+    await page.locator('#shift-report-body').waitFor({state:'hidden'});
+    await page.waitForTimeout(280);
+    victim.send('report',victim.id);
+    witness.send('report',victim.id);
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(()=>campusDebug.nightShift().match.phase),'playing');
+    assert.equal(await meeting.isVisible(),false);
+    const bodyX=positions.get(victim);
+    await page.evaluate(x=>campusDebug.setPosition(x-1.1,135,-61.7),bodyX);
+    await expectVisible(page.getByRole('button',{name:'Report body'}));
+    await page.keyboard.press('KeyR');
+    await expectVisible(meeting.getByText(new RegExp(victim.name+' was eliminated.*Morgan reported the body')));
+    assert.equal(await page.evaluate(()=>campusDebug.nightShift().match.bodies),0);
     await victim.wait(packet=>packet[0]==='room'&&packet[2]==='meeting'&&packet[7]===false);
     victim.send('vote',impostor.id);
     victim.send('chat','Spectator-only test');
-    const witness=witnesses[0];
     witness.send('chat','I saw the hammer by the WALC stairs.');
     await expectVisible(meeting.getByRole('log').getByText(/I saw the hammer/));
     assert.equal(await meeting.getByRole('log').getByText(/Spectator-only test/).count(),0);
@@ -213,7 +230,7 @@ try{
     await context.close();
     await recording.saveAs(videoDir+'/night-shift-beta-full.webm');
   }
-  console.log('Pre-spawn lobby, room code, range check, elimination meeting, text chat, private ballot, crew victory, parity win and lobby return passed');
+  console.log('Pre-spawn lobby, room code, range check, discoverable body, report rules, text chat, private ballot, crew victory, parity win and lobby return passed');
 }finally{
   for(const {socket} of remotes)socket.terminate();
   server.kill();

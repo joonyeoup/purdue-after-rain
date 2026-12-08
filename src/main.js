@@ -1825,6 +1825,7 @@ async function boot(){
       if(shiftMatch.eliminated)return;
       if(!event.repeat&&event.code==='KeyX'){shiftMatch.strike();return;}
       if(!event.repeat&&event.code==='KeyV'){shiftDistrict.openVent();return;}
+      if(!event.repeat&&event.code==='KeyR'){shiftMatch.report();return;}
       if(!event.repeat&&event.code==='KeyI'){
         if(!shiftDistrict.useDoor()&&(indoorRoom===walc||nearDoor(walc)))useWalcDoor();
       }else if(!event.repeat&&event.code==='KeyE')nightShift.interact();
@@ -2848,9 +2849,10 @@ async function boot(){
       shiftMatch.update(dt);
     }
     const avatarVisible=avatar.model.visible;
-    if(filming)avatar.model.visible=false;
+    const hideAvatar=filming||!import.meta.env?.PROD&&shiftMatch?.eliminated;
+    if(hideAvatar)avatar.model.visible=false;
     renderer.render(scene,camera);
-    if(filming)avatar.model.visible=avatarVisible;
+    if(hideAvatar)avatar.model.visible=avatarVisible;
     if(playing&&runtime>nextHud){nextHud=runtime+.16;hud();}
   }
   function loop(now){
