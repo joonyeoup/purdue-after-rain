@@ -37,3 +37,31 @@ body.night-shift #shift-controls{
   padding:8px 13px;border-radius:16px;background:var(--panel-strong);font-size:.75rem;
 }
 @media(pointer:coarse){body.night-shift #shift-controls{display:none}}
+
+#shift-surface:empty{display:none}
+#shift-surface{margin:0 0 14px}
+.shift-projector-screen{
+  height:clamp(115px,24vh,175px);position:relative;display:grid;place-items:center;overflow:hidden;
+  border:1px solid #56564d;border-radius:8px;background:#151a21;
+}
+.shift-projector-target,.shift-projector-pattern{position:absolute;width:59%;height:54%;border-radius:4px}
+.shift-projector-target{outline:2px dashed #ffe0a3;outline-offset:4px;z-index:1}
+.shift-projector-pattern{display:grid;grid-template-columns:repeat(6,1fr);overflow:hidden}
+.shift-projector-pattern span{display:grid;place-items:center;color:#171821;font-weight:850;font-size:1.4rem}
+.shift-projector-pattern span[data-bar="0"]{background:#f4eee0}
+.shift-projector-pattern span[data-bar="1"]{background:#eac956}
+.shift-projector-pattern span[data-bar="2"]{background:#78cbd8}
+.shift-projector-pattern span[data-bar="3"]{background:#78d781}
+.shift-projector-pattern span[data-bar="4"]{background:#e9809e}
+.shift-projector-pattern span[data-bar="5"]{background:#8b9bf1}
+.shift-instrument-status{margin:.54rem 0;color:var(--gold);font-size:.83rem}
+.shift-range{display:grid;grid-template-columns:minmax(7.6rem,1fr) minmax(60px,1.3fr) 2ch;align-items:center;gap:.6rem;margin:.45rem 0;font-size:.8rem}
+.shift-range input{width:100%;min-width:0;accent-color:var(--gold)}
+.shift-range output{font-variant-numeric:tabular-nums}
+.shift-bench-row,.shift-manifest{display:grid;gap:.28rem;padding:.65rem .7rem;margin:.42rem 0;border:1px solid var(--edge);border-radius:7px;background:#202830}
+.shift-bench-row{grid-template-columns:1fr auto;align-items:center}
+.shift-bench-row small{color:#d7cbaf}
+.shift-bench-row button{grid-column:2;grid-row:2;padding:.38rem .52rem;font-size:.8rem}
+.shift-bench-value{color:#a7dfcc;font:600 .95rem ui-monospace,monospace}
+.shift-bench-progress progress{width:100%;accent-color:var(--gold)}
+.shift-manifest strong{color:var(--gold)}

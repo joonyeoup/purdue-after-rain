@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { shiftWorkOrders } from './night-shift-workorders.js';
 import { shiftRoomFloor,shiftStations } from './night-shift-district.js';
 
 const floorNames={main:'First floor',upper:'Second floor',third:'Third floor'};
@@ -8,6 +9,8 @@ const cartStart=['main',35.4,121.7];
 const cartEnd=['upper',51.7,121.8];
 const projectorStation=['main',28,141.1];
 const couch=['third',57.7,137.1];
+const packetPickup=shiftStations.events.at;
+const packetDrop=['union',864.75,111.6];
 const jobs=[
   {id:'check-in',title:'Check in for the shift',station:desk,
     brief:'The administrator has a job sheet ready. Confirm the name of today’s crew.',
@@ -15,10 +18,7 @@ const jobs=[
   {id:'lost-found',title:'Reconcile lost and found',station:desk,
     brief:'Match the property tag to its log entry. The tag says “Blue bottle · 2F quiet room”.',
     steps:[['Select the matching entry.','Blue bottle · 2F quiet room','Blue bottle · 1F classroom','Green bottle · 2F quiet room']]},
-  {id:'projector',title:'Test a classroom projector',station:projectorStation,
-    brief:'Use the portable projector and color-bar screen outside the west classroom.',
-    steps:[['The lectern is awake. Select the input labeled on its cable.','HDMI','VGA','USB power'],
-      ['The test card has sharp edges and all three color bars. What should you log?','Picture verified','Adjust focus','Replace cable']]},
+  {id:'projector',title:'Calibrate the classroom projector',station:projectorStation},
   {id:'room-reset',title:'Reset the classroom layout',station:['main',67.7,141.2],
     brief:'Use the diagram posted beside the classroom door. It shows four rows of three seats and an open center aisle.',
     steps:[['Which seat count matches the diagram?','12 seats','8 seats','16 seats'],
@@ -34,16 +34,12 @@ const jobs=[
     brief:'The display reads 38 dB. The shift sheet marks readings below 45 dB as acceptable.',
     steps:[['Log the reading.','38 dB · within limit','38 dB · above limit','45 dB · within limit']]},
   {id:'cart',title:'Return the book cart',station:cartStart},
-  {id:'bench',title:'Check the training bench',station:shiftStations.bench.at,
-    brief:'The bench log reads “Meter A · PASS, Meter B · FAIL, Meter C · PASS”.',
-    steps:[['Which instrument needs to be logged for service?','Meter B','Meter C','Meter A']]},
+  {id:'bench',title:'Diagnose the training bench',station:shiftStations.bench.at},
   {id:'lab-kit',title:'Return a lab kit',station:shiftStations['lab-kit'].at,
     brief:'The checkout slip says “Blue sensor kit · Shelf 2”.',
     steps:[['Select the kit on the slip.','Blue sensor kit','Green jumper kit','Red battery kit'],
       ['Choose its return shelf.','Shelf 2','Shelf 1','Shelf 3']]},
-  {id:'events',title:'Verify the event booking',station:shiftStations.events.at,
-    brief:'The facilities sheet reserves room S-104 for the student showcase.',
-    steps:[['Which room should receive the setup cart?','S-104','S-210','S-140']]},
+  {id:'events',title:'Deliver the signed event packet',station:packetPickup},
   {id:'inventory',title:'Close out Union inventory',station:shiftStations.inventory.at,
     brief:'The closing count is twelve table signs, six trays, and one missing radio.',
     steps:[['Which line needs a follow-up?','Missing radio','Twelve table signs','Six trays']]},
@@ -86,6 +82,7 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
   const heading=modal.querySelector('h2');
   const detail=modal.querySelector('#shift-detail');
   const choices=modal.querySelector('#shift-choices');
+  const surface=modal.querySelector('#shift-surface');
   const feedback=modal.querySelector('#shift-feedback');
   const video=modal.querySelector('video');
   const marker=new T.Mesh(new T.RingGeometry(.38,.54,24).rotateX(-Math.PI/2),
@@ -114,8 +111,23 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
   projector.visible=false;
   scene.add(projector);
   const receipts=new Map();
-  let active=false,carrying=false,clip=null,recording=null,note='';
-  const stationFor=job=>job.id==='report'&&clip?desk:job.id==='cart'&&carrying?cartEnd:job.station;
+  let active=false,carrying=false,clip=null,recording=null,note='',startedAt=0;
+  function stamp(){
+    const seconds=Math.floor((performance.now()-startedAt)/1000);
+    const pad=value=>String(value).padStart(2,'0');
+    return '+'+pad(Math.floor(seconds/60))+':'+pad(seconds%60);
+  }
+  const work=shiftWorkOrders({show,button,finish,canWork:nearby,isOpen:()=>modal.open,stamp,
+    fail:line=>{feedback.textContent=line;},
+    leave:()=>modal.close(),
+    updateNote:line=>{note=line;updateList();},
+  });
+  function stationFor(job){
+    if(job.id==='report'&&clip)return desk;
+    if(job.id==='cart'&&carrying)return cartEnd;
+    if(job.id==='events'&&work.packetCarried)return packetDrop;
+    return job.station;
+  }
   function nearby(job){
     const [floor,x,z]=stationFor(job);
     return zone()===floor&&Math.hypot(position.x-x,position.z-z)<1.65;
@@ -129,6 +141,7 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
     if(job.id==='report')return clip?'Second floor · admin desk':'Third floor · couches';
     if(job.id==='cart')return carrying?'Second floor · cart return':'First floor · book cart';
     if(job.id==='projector')return 'First floor · west classroom door';
+    if(job.id==='events')return work.packetCarried?'PMU · Union desk':'Stewart Center · Event services';
     if(shiftStations[job.id])return shiftStations[job.id].name;
     return floorNames[job.station[0]];
   }
@@ -148,17 +161,18 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
     node.onclick=action;
     return node;
   }
-  function show(title,line,buttons){
+  function show(title,line,buttons,instrument){
     heading.textContent=title;
     detail.textContent=line;
     feedback.textContent='';
     video.hidden=true;
+    surface.replaceChildren(...(instrument?[instrument]:[]));
     choices.replaceChildren(...buttons);
     if(!modal.open)open(modal);
-    choices.firstElementChild?.focus();
+    (choices.firstElementChild??surface.querySelector('button,input'))?.focus();
   }
-  function finish(job){
-    receipts.set(job.id,location(job)+' · '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));
+  function finish(job,receipt){
+    receipts.set(job.id,receipt??location(job)+' · '+stamp());
     note=job.title+' filed';
     updateList();
     modal.close();
@@ -240,12 +254,16 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
           else{carrying=true;note='Take the cart to the second-floor return spot.';updateList();modal.close();}
         }),
       ]);
-    }else quiz(job);
+    }else if(job.id==='projector')work.projector(job);
+    else if(job.id==='bench')work.trainingBench(job);
+    else if(job.id==='events')work.eventDelivery(job);
+    else quiz(job);
   }
   nearbyButton.onclick=interact;
-  modal.addEventListener('close',()=>video.pause());
+  modal.addEventListener('close',()=>{video.pause();work.close();});
   document.querySelector('#shift-start').onclick=()=>{
     active=true;
+    startedAt=performance.now();
     panel.hidden=false;
     updateList();
     onStart();
@@ -258,6 +276,7 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
     recordingTarget:[59.99,137.1],
     update(dt){
       if(!active)return;
+      work.pollBench();
       if(recording){
         if(zone()!=='third')recording.failed=true;
         recording.remaining-=dt;
@@ -291,6 +310,7 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
     },
     debug:()=>({active,carrying,hasClip:Boolean(clip),recording:Boolean(recording),
       cartPosition:cart.position.toArray(),projectorVisible:projector.visible,
+      workOrders:work.debug(),
       completed:[...receipts.keys()],stations:jobs.map(job=>({id:job.id,at:stationFor(job)}))}),
   };
 }
