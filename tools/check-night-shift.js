@@ -26,6 +26,8 @@ try{
   const interaction=panel.locator('#shift-interact');
   const dialog=page.locator('#shift-work');
   await panel.getByText('0 / 9 done').waitFor();
+  await page.waitForFunction(()=>campusDebug.nightShift().projectorVisible);
+  const parkedCart=await page.evaluate(()=>campusDebug.nightShift().cartPosition);
 
   async function approach(id){
     const station=await page.evaluate(id=>{
@@ -76,7 +78,12 @@ try{
   await dialog.getByRole('button',{name:'Morning Crew'}).click();
   await dialog.getByText(/doesn’t match/).waitFor();
   await dialog.getByRole('button',{name:'Night Shift',exact:true}).click();
+  const afterCheckIn=await page.evaluate(()=>campusDebug.nightShift());
+  assert.equal(afterCheckIn.carrying,false);
+  assert.deepEqual(afterCheckIn.cartPosition,parkedCart);
   await answer('lost-found','Reconcile lost and found','Blue bottle · 2F quiet room');
+  await approach('projector');
+  assert.equal(await page.evaluate(()=>campusDebug.nightShift().projectorVisible),true);
   await answer('projector','Test a classroom projector','HDMI','Picture verified');
   await answer('room-reset','Reset the classroom layout','12 seats','Center');
   await answer('restart','Restart a study computer','Station 04','Restart verified');
@@ -84,7 +91,10 @@ try{
   await answer('noise','Check the quiet room','38 dB · within limit');
   await answer('cart','Return the book cart','Pick up cart');
   assert.equal(await page.evaluate(()=>campusDebug.nightShift().carrying),true);
+  await approach('cart');
+  assert.notDeepEqual(await page.evaluate(()=>campusDebug.nightShift().cartPosition),parkedCart);
   await answer('cart','Return the book cart','Return cart');
+  assert.equal(await page.evaluate(()=>campusDebug.nightShift().carrying),false);
   await panel.getByText('Shift complete · All work orders filed').waitFor();
   assert.equal(await page.evaluate(()=>campusDebug.nightShift().completed.length),9);
   assert.deepEqual(errors,[]);

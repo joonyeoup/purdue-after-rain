@@ -5,6 +5,7 @@ const heights={main:-62,upper:-56.90,third:-50.15};
 const desk=['upper',48,121.4];
 const cartStart=['main',35.4,121.7];
 const cartEnd=['upper',51.7,121.8];
+const projectorStation=['main',28,141.1];
 const couch=['third',57.7,137.1];
 const jobs=[
   {id:'check-in',title:'Check in for the shift',station:desk,
@@ -13,8 +14,8 @@ const jobs=[
   {id:'lost-found',title:'Reconcile lost and found',station:desk,
     brief:'Match the property tag to its log entry. The tag says “Blue bottle · 2F quiet room”.',
     steps:[['Select the matching entry.','Blue bottle · 2F quiet room','Blue bottle · 1F classroom','Green bottle · 2F quiet room']]},
-  {id:'projector',title:'Test a classroom projector',station:['main',28,141.1],
-    brief:'Run the projector check at the classroom door.',
+  {id:'projector',title:'Test a classroom projector',station:projectorStation,
+    brief:'Use the portable projector and color-bar screen outside the west classroom.',
     steps:[['The lectern is awake. Select the input labeled on its cable.','HDMI','VGA','USB power'],
       ['The test card has sharp edges and all three color bars. What should you log?','Picture verified','Adjust focus','Replace cable']]},
   {id:'room-reset',title:'Reset the classroom layout',station:['main',67.7,141.2],
@@ -35,7 +36,33 @@ const jobs=[
   {id:'report',title:'Report the couch incident',station:couch},
 ];
 
-export function createNightShift({scene,canvas,position,walc,inside,open,prepareRecording,submitReport,onStart}){
+function projectorRig(){
+  const model=new T.Group();
+  model.name='Night Shift projector and color-bar test screen';
+  const dark=new T.MeshLambertMaterial({color:'#282f38'});
+  const silver=new T.MeshLambertMaterial({color:'#b3c0c8'});
+  function box(w,h,d,x,y,z,material){
+    const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),material);
+    mesh.position.set(x,y,z);
+    model.add(mesh);
+  }
+  // Screen faces down the hall. The portable projector sits alongside the doorway.
+  box(1.35,.84,.065,.38,1.58,0,dark);
+  box(.075,1.28,.07,-.23,.69,.014,silver);
+  box(.075,1.28,.07,.99,.69,.014,silver);
+  box(.19,.045,.41,-.23,.025,-.10,dark);
+  box(.19,.045,.41,.99,.025,-.10,dark);
+  const bars=['#f5ecdc','#e9cb57','#52b8de','#65c778','#d46181','#586dd7'];
+  bars.forEach((color,index)=>box(.198,.67,.021,-.121+index*.20,1.58,-.043,new T.MeshBasicMaterial({color})));
+  box(.62,.065,.42,-.80,.94,-.04,silver);
+  box(.12,.9,.12,-.80,.47,-.04,dark);
+  box(.58,.065,.38,-.80,.07,-.04,dark);
+  box(.43,.15,.30,-.80,1.045,-.045,dark);
+  box(.105,.077,.025,-.89,1.045,-.207,new T.MeshBasicMaterial({color:'#a8ddf5'}));
+  return model;
+}
+
+export function createNightShift({scene,canvas,position,headingForCart,walc,inside,open,prepareRecording,submitReport,onStart}){
   const panel=document.querySelector('#night-shift');
   const modal=document.querySelector('#shift-work');
   const list=panel.querySelector('ul');
@@ -68,6 +95,10 @@ export function createNightShift({scene,canvas,position,walc,inside,open,prepare
   }
   cart.visible=false;
   scene.add(cart);
+  const projector=projectorRig();
+  projector.position.set(projectorStation[1],heights.main,projectorStation[2]+1.04);
+  projector.visible=false;
+  scene.add(projector);
   const receipts=new Map();
   let active=false,carrying=false,clip=null,recording=null,note='';
   const stationFor=job=>job.id==='report'&&clip?desk:job.id==='cart'&&carrying?cartEnd:job.station;
@@ -83,6 +114,7 @@ export function createNightShift({scene,canvas,position,walc,inside,open,prepare
   function location(job){
     if(job.id==='report')return clip?'Second floor · admin desk':'Third floor · couches';
     if(job.id==='cart')return carrying?'Second floor · cart return':'First floor · book cart';
+    if(job.id==='projector')return 'First floor · west classroom door';
     return floorNames[job.station[0]];
   }
   function updateList(){
@@ -230,10 +262,18 @@ export function createNightShift({scene,canvas,position,walc,inside,open,prepare
       if(closest)marker.position.set(closest[1],heights[closest[0]]+.045,closest[2]);
       const cartStation=receipts.has('cart')?cartEnd:cartStart;
       cart.visible=inside()&&(carrying||walc.level===cartStation[0]);
-      if(carrying)cart.position.set(position.x+.58,position.y-.30,position.z+.55);
-      else cart.position.set(cartStation[1]+.65,heights[cartStation[0]],cartStation[2]+.25);
+      if(carrying){
+        const heading=headingForCart();
+        cart.rotation.y=heading;
+        cart.position.set(position.x-Math.sin(heading)*.87,position.y-.30,position.z-Math.cos(heading)*.87);
+      }else{
+        cart.rotation.y=0;
+        cart.position.set(cartStation[1]+.65,heights[cartStation[0]],cartStation[2]+.25);
+      }
+      projector.visible=inside()&&walc.level==='main';
     },
     debug:()=>({active,carrying,hasClip:Boolean(clip),recording:Boolean(recording),
+      cartPosition:cart.position.toArray(),projectorVisible:projector.visible,
       completed:[...receipts.keys()],stations:jobs.map(job=>({id:job.id,at:stationFor(job)}))}),
   };
 }

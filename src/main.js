@@ -2888,7 +2888,7 @@ async function boot(){
   render(0);
   if(!import.meta.env?.PROD){
     const {createNightShift}=await import('./night-shift.js');
-    nightShift=createNightShift({scene,canvas,position,walc,inside:()=>indoorRoom===walc&&!walcCrossing,open,
+    nightShift=createNightShift({scene,canvas,position,headingForCart:()=>avatar.model.rotation.y,walc,inside:()=>indoorRoom===walc&&!walcCrossing,open,
       onStart(){
         start(false);
         crossDoor(walc,true);
