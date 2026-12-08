@@ -54,7 +54,7 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
   scene.add(root);
   let shell, studyRoom, elevation=0, unstaffed=false;
   const basementCollision=[], shellCollision=[], studyCollision=[], galleryCollision=[];
-  let workstations,couchNpc,couchBlur,incidentReplay,administrator;
+  let workstations,couchNpc,couchBlur,shiftCouchNpc,administrator;
   let couchReported=false, couchBlurred=false, couchDismissed=false, couchEncountered=false;
   const couchSpot={x:59.99,z:137.1};
 
@@ -999,9 +999,9 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
     couchNpc?.model.removeFromParent();
     couchNpc?.dispose();
     couchNpc=null;
-    incidentReplay?.model.removeFromParent();
-    incidentReplay?.dispose();
-    incidentReplay=null;
+    shiftCouchNpc?.model.removeFromParent();
+    shiftCouchNpc?.dispose();
+    shiftCouchNpc=null;
     if(couchBlur){
       couchBlur.removeFromParent();
       couchBlur.material.map.dispose();
@@ -1092,17 +1092,16 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
     nearCouchNpc,
     respondToCouchNpc,
     setUnstaffed(){unstaffed=true;},
-    showIncidentReplay(visible,time){
+    updateShiftIncident(time){
       if(!unstaffed||!shell||couchReported)return;
-      if(visible&&!incidentReplay){
-        incidentReplay=person('#745351','#b18464',6);
-        incidentReplay.model.name='Archived couch incident replay';
-        shell.add(incidentReplay.model);
+      if(!shiftCouchNpc){
+        shiftCouchNpc=person('#745351','#b18464',6);
+        shiftCouchNpc.model.name='Night Shift couch incident';
+        shell.add(shiftCouchNpc.model);
       }
-      if(!incidentReplay)return;
-      incidentReplay.model.visible=visible;
-      if(visible)poseIncident(incidentReplay,time);
+      poseIncident(shiftCouchNpc,time);
     },
+    resetShiftIncident(){if(unstaffed)couchReported=false;},
     fileCouchReport,
     stairMotion(x,z,y,dz){
       if(!onStairs(x,z)||Math.abs(dz)<.001)return 0;
@@ -1140,7 +1139,7 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
         basementStudyStudents:shell&&!unstaffed?basementStudyTables.length*2:0,firstFloorClassrooms:shell?firstFloorRooms.length:0,
         workstations:workstations?.stationCount??0,studyingStudents:workstations?.studentCount??0,
         administratorPresent:Boolean(administrator),couchActorPresent:Boolean(couchNpc),
-        incidentReplayVisible:Boolean(incidentReplay?.model.visible),
+        shiftCouchPresent:Boolean(shiftCouchNpc),
         couchNpcX:couchNpc?.model.visible?couchNpc.model.position.x:null,
         couchBlurX:couchBlur?.visible?couchBlur.position.x:null,couchReported};
     },

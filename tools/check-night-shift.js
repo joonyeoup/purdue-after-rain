@@ -55,13 +55,14 @@ try{
   }
 
   await approach('report');
+  await page.waitForFunction(()=>campusDebug.walcTest().shiftCouchPresent);
   assert.equal(await page.locator('#walc-couch-actions').isVisible(),false);
   await interaction.getByText('Report the couch incident').click();
   await dialog.getByRole('button',{name:'Record video'}).click();
   await panel.getByText(/Recording video/).waitFor();
-  await page.waitForFunction(()=>campusDebug.walcTest().incidentReplayVisible);
+  await page.waitForFunction(()=>campusDebug.walcTest().shiftCouchPresent);
   await page.waitForFunction(()=>campusDebug.nightShift().hasClip);
-  assert.equal(await page.evaluate(()=>campusDebug.walcTest().incidentReplayVisible),false);
+  assert.equal(await page.evaluate(()=>campusDebug.walcTest().shiftCouchPresent),true);
   assert.equal(await page.evaluate(()=>campusDebug.walcTest().couchReported),false);
   assert.equal(await interaction.isVisible(),false);
   await approach('report');
@@ -80,6 +81,9 @@ try{
   await dialog.getByRole('button',{name:'Submit video to admin'}).click();
   await panel.getByText(/1 \/ 13 done/).waitFor();
   assert.equal(await page.evaluate(()=>campusDebug.walcTest().couchReported),true);
+  assert.equal(await page.evaluate(()=>campusDebug.walcTest().shiftCouchPresent),false);
+  await page.evaluate(()=>{campusDebug.setPosition(57.7,137.1,-49.85);campusDebug.step(10);});
+  assert.equal(await page.evaluate(()=>campusDebug.walcTest().shiftCouchPresent),false);
 
   await approach('check-in');
   await interaction.getByText('Check in for the shift').click();
@@ -158,6 +162,20 @@ try{
   await walkAhead(24,135,'walc');
   await positionAt(25,135,-61.7);
   await walkAhead(21,135,'outdoors');
+
+  await page.evaluate(()=>{
+    const fountain=campusDebug.fountainRun().fountains.find(entry=>entry.id==='engineering');
+    campusDebug.setPosition(fountain.x,fountain.z);
+    campusDebug.step(24);
+  });
+  assert.equal(await page.evaluate(()=>campusDebug.fountainRun().active),false);
+  assert.equal(await page.evaluate(()=>campusDebug.fountainRun().currentFountain),null);
+  await page.getByRole('button',{name:'Settings',exact:true}).click();
+  assert.equal(await page.locator('#pete-toggle').isVisible(),false);
+  assert.equal(await page.getByLabel('Purdue Pete encounters').isVisible(),false);
+  assert.equal(await page.getByLabel('Purdue Pete difficulty').isVisible(),false);
+  assert.equal(await page.evaluate(()=>Boolean(campusDebug.threat().position)),false);
+  await page.locator('#settings').getByRole('button',{name:'Close',exact:true}).click();
 
   for(const [name,zone] of [['WALC','walc'],['Mechanical Engineering','mechanical'],['Brown Family Hall','brown'],
     ['Stewart Center','stewart'],['Purdue Memorial Union','union']]){

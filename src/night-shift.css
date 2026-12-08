@@ -80,6 +80,9 @@ body.shift-eliminated :is(#shift-interact,#shift-door,#walc-test-door){display:n
 
 #shift-lobby{width:min(94vw,490px);padding:24px}
 #shift-lobby h2{margin:3px 0 0}
+.shift-lobby-guide{display:grid;gap:.5rem;padding:.72rem .8rem;background:#181d24;border:1px solid var(--edge);border-radius:8px}
+.shift-lobby-guide p{margin:0;font-size:.82rem;line-height:1.5}
+.shift-lobby-guide strong{color:var(--gold);margin-right:.25rem}
 .shift-beta-label{font-size:.68rem;letter-spacing:.15em;color:var(--gold)}
 .shift-join-row{display:grid;grid-template-columns:1fr auto;align-items:end;gap:.65rem;margin-top:.8rem;padding-top:.65rem;border-top:1px solid var(--edge)}
 #shift-lobby .shift-join-row label{margin:0}
@@ -97,3 +100,5 @@ body.shift-meeting :is(#shift-interact,#shift-door,#walc-test-door){display:none
 #shift-vent{margin-top:.6rem}
 #shift-vent-dialog{width:min(92vw,420px);pointer-events:auto}
 #shift-vent-destinations{gap:.5rem;flex-wrap:wrap}
+
+body.night-shift .pete-setting{display:none}

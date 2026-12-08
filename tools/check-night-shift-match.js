@@ -52,6 +52,8 @@ try{
   await page.goto(address);
   await page.getByRole('button',{name:'Night Shift Beta',exact:true}).click({timeout:120000});
   const lobby=page.getByRole('dialog',{name:'Night Shift lobby'});
+  await expectVisible(lobby.getByRole('region',{name:'How to play'}).getByText(/start a discussion and vote/));
+  await expectVisible(lobby.getByRole('region',{name:'How to play'}).getByText(/Fake assignments/));
   await lobby.getByLabel('Player name').fill('Morgan');
   await lobby.getByRole('button',{name:'Create room'}).click();
   await expectVisible(lobby.getByText(/Code .+ · 1 \/ 8 players/));

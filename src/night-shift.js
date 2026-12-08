@@ -231,7 +231,7 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
   }
   function report(job){
     if(!clip){
-      show(job.title,'Record a three-second copy of the security replay at the couch. Take it to the second-floor admin desk.',[
+      show(job.title,'Record three seconds of the incident by the couches. Take it to the second-floor admin desk.',[
         button('Record video',startVideo),
       ]);
       return;
@@ -279,6 +279,18 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
   document.querySelector('#shift-start').onclick=start;
   return {
     start,
+    resetIncident(){
+      const previous=recording;
+      recording=null;
+      if(previous&&previous.recorder.state!=='inactive')previous.recorder.stop();
+      recordStatus.hidden=true;
+      video.removeAttribute('src');
+      if(clip)URL.revokeObjectURL(clip);
+      clip=null;
+      receipts.delete('report');
+      note='';
+      updateList();
+    },
     get active(){return active;},
     get busy(){return Boolean(recording)||modal.open;},
     get recording(){return Boolean(recording);},

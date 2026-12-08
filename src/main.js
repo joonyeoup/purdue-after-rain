@@ -2663,8 +2663,9 @@ async function boot(){
     const sledText=slayterSled()?.statusText()||'';
     const pondText=pondInteract.statusText();
     const lionText=lionInteract.statusText();
-    const fountainText=fountainRun.statusText();
-    if(fountainRun.debugState?.().bestSeconds)passport.earn('fountain-run');
+    const inNightShift=!import.meta.env?.PROD&&nightShift?.active;
+    const fountainText=inNightShift?'':fountainRun.statusText();
+    if(!inNightShift&&fountainRun.debugState?.().bestSeconds)passport.earn('fountain-run');
     const spPose=special.driving()?special.cabPose():null;
     const flyText=flyable.flying()?flyable.hudText(touch):parachute.active()?parachute.hudText(touch):'';
     $('#activity').textContent=flyText?flyText:spPose?'Boilermaker Special · '+Math.round(Math.abs(spPose.speed)*3.6)+' km/h'+(spPose.boosting?' · 🔥 BOOST!':touch?' · Stick Drive · Brake · Horn':' · Shift/B Boost · H Horn · E Exit'):anchor?'Web attached':bus?'Campus Loop · '+transit.destinations[(bus.leg+1)%transit.destinations.length]:riding?'Scooter · '+Math.round(Math.abs(driveSpeed)*3.6)+' km/h':die.active?`West Wood Beer Die · You & ${die.teammateName} ${die.youScore}–${die.oppScore} Mark & Kirby`:sp.active?`${sp.icon} ${sp.label} · ${sp.scoreA}-${sp.scoreB}`:fb.joined?'West Wood Catch · '+(fb.hasBall?(fb.targetName?'Aim: '+fb.targetName+' · Press X':'Hold ball · Press X'):'Open for pass')+(fb.streak?' · Streak '+fb.streak:''):sledText||pondText||lionText||fountainText;
@@ -2806,8 +2807,8 @@ async function boot(){
       if(health===0){travel(spawn);worldNotice('You passed out and returned to Engineering Mall.');}
     }else if(runtime-lastHeat>3)health=Math.min(100,health+dt*14);
     squirrels.update(runtime,position,playing&&!story?.active&&!indoors,reducedMotion);
-    fountainRun.update(dt,runtime,position,velocity,grounded,{playing,indoors,bus:Boolean(bus),storyActive:Boolean(story?.active),soundEnabled:soundSetting.checked,worldNotice,guide});
     if(!quietCampus){
+      fountainRun.update(dt,runtime,position,velocity,grounded,{playing,indoors,bus:Boolean(bus),storyActive:Boolean(story?.active),soundEnabled:soundSetting.checked,worldNotice,guide});
       deliveries.update(dt,position,playing&&!indoors);
       tacoTruck.update(clock,position,playing&&!indoors&&!riding&&!bus&&!anchor&&!isCaught()&&!policeChase);
     }
@@ -2837,7 +2838,7 @@ async function boot(){
     flyable.update(dt,runtime,camera.position,evening,weather,tier,indoors,soundSetting.checked);
     parachute.update(dt,runtime,camera.position,weather,soundSetting.checked);
     const filming=!import.meta.env?.PROD&&nightShift?.recording&&indoorRoom===walc;
-    if(quietCampus&&indoorRoom===walc)walc.showIncidentReplay(filming,runtime);
+    if(quietCampus&&indoorRoom===walc)walc.updateShiftIncident(runtime);
     if(!import.meta.env?.PROD&&nightShift?.active){
       if(filming){
         const [x,z]=nightShift.recordingTarget;
@@ -2982,6 +2983,8 @@ async function boot(){
         else if(restart){
           if(indoorRoom?.model)indoorRoom.model.visible=false;
           finishDoorCrossing();
+          nightShift.resetIncident();
+          walc.resetShiftIncident();
           crossDoor(walc,true);
         }
       },
