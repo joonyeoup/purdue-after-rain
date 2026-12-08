@@ -228,12 +228,12 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
   }
   function report(job){
     if(!clip){
-      show(job.title,'Record a three-second clip of the in-game incident. The character is blurred in the recording.',[
+      show(job.title,'Record a three-second copy of the blurred security replay at the couch. Take it to the second-floor admin desk.',[
         button('Record video',startVideo),
       ]);
       return;
     }
-    show('File incident report','Review the clip and hand it to the second-floor administrator.',[
+    show('File incident report','Review the clip and submit it at the second-floor admin desk.',[
       button('Submit video to admin',()=>{
         if(!nearby(job))return;
         submitReport();

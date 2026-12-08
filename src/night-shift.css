@@ -18,7 +18,7 @@
 
 #shift-zone{margin:.3rem 0;color:#e1d3b9;font-size:.82rem}
 #shift-door{margin-top:.6rem}
-body.night-shift #world-tools > :not(#walc-test-door),
+body.night-shift #world-tools > :not(#walc-test-door,#squirrel-collect),
 body.night-shift #touch-web,
 body.night-shift #web-hint,
 body.night-shift #chat-button{display:none}

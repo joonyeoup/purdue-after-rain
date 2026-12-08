@@ -7,13 +7,13 @@ export const shiftDistrictOutline=[
   [263,481],[-46,481],[-46,262],[-64,262],
 ];
 export const shiftBuildings=[
-  {id:'mechanical',name:'Mechanical Engineering',outside:[22,47],base:[765,116],
+  {id:'mechanical',name:'Mechanical Engineering',outside:[22,47],direction:[1,0],base:[765,116],
     station:'bench',taskRoom:'Training bench',sideRoom:'Workshop',wall:'#405364',floor:'#a6a49b'},
-  {id:'brown',name:'Brown Family Hall',outside:[209,63],base:[800,116],
+  {id:'brown',name:'Brown Family Hall',outside:[209,63],direction:[-.61,-.79],base:[800,116],
     station:'lab-kit',taskRoom:'Lab kit checkout',sideRoom:'Teaching lab',wall:'#515970',floor:'#a2a5a7'},
-  {id:'stewart',name:'Stewart Center',outside:[10.1,395.6],base:[835,116],
+  {id:'stewart',name:'Stewart Center',outside:[10.1,395.6],direction:[1,0],base:[835,116],
     station:'events',taskRoom:'Event services',sideRoom:'Meeting room',wall:'#6a5150',floor:'#ae9881',tunnel:true},
-  {id:'union',name:'Purdue Memorial Union',outside:[214,470],base:[870,116],
+  {id:'union',name:'Purdue Memorial Union',outside:[214,470],direction:[0,-1],base:[870,116],
     station:'inventory',taskRoom:'Closing inventory',sideRoom:'Union lounge',wall:'#705349',floor:'#b4a28a',tunnel:true},
 ];
 export const shiftRoomFloor=-80;
@@ -60,6 +60,15 @@ function label(group,text,x,y,z,width=4){
   return mesh;
 }
 
+function doorFace(model,z){
+  box(model,'#353941',2.16,2.30,.10,0,1.15,z);
+  for(const side of [-1,1]){
+    box(model,'#535f65',.99,2.14,.12,side*.515,1.085,z);
+    box(model,'#99adba',.65,.57,.135,side*.515,1.62,z);
+    box(model,'#c5a574',.28,.075,.16,side*.29,.94,z);
+  }
+}
+
 function buildHall(scene,building){
   const {id,name,base:[x,z],taskRoom,sideRoom,wall,floor,tunnel}=building;
   const model=new T.Group();
@@ -84,7 +93,8 @@ function buildHall(scene,building){
   }
   for(const px of [-5.5,5.5])wallBox(6.55,.18,px,-1.15);
   label(model,name,0,2.42,-10.68,4.6);
-  const exitSign=label(model,'Exit to campus',0,2.28,10.67,3.2);
+  doorFace(model,10.64);
+  const exitSign=label(model,'Exit to campus',0,2.65,10.55,3.2);
   exitSign.rotation.y=Math.PI;
   for(const pz of [-8.9,-3.5,2.9,8.1]){
     box(model,'#f9e6bd',1.15,.08,.58,0,2.99,pz);
@@ -99,10 +109,11 @@ function buildHall(scene,building){
   const light=new T.PointLight('#ffe8ca',34,24,.85);
   light.position.set(0,2.72,0);
   model.add(light);
-  const portals=[{label:'Exit to campus',at:[x,z+8.5],out:building.outside}];
+  const portals=[{label:'Exit to campus',at:[x,z+9.7],direction:[0,1],out:building}];
   if(tunnel){
-    label(model,'Lower passage',-.16,2.13,-10.64,3.25);
-    portals.push({label:'Take the lower passage',at:[x,z-9.4],to:'passage',end:id});
+    doorFace(model,-10.64);
+    label(model,'Lower passage',-.16,2.67,-10.55,3.25);
+    portals.push({label:'Take the lower passage',at:[x,z-9.4],direction:[0,-1],to:'passage',end:id});
   }
   return {id,name,model,floor:shiftRoomFloor,spawn:[x,z+7.2],lookAt:[x,z],portals,
     blocked(px,pz){const lx=px-x,lz=pz-z;return Math.abs(lx)>8.55||Math.abs(lz)>10.55||
@@ -127,14 +138,16 @@ function buildPassage(scene){
     light.position.set(0,2.55,pz);
     model.add(light);
   }
-  label(model,'Stewart Center',0,2.15,-19.66,3.9);
-  label(model,'Purdue Memorial Union',0,2.15,19.66,4.6).rotation.y=Math.PI;
+  doorFace(model,-19.62);
+  doorFace(model,19.62);
+  label(model,'Stewart Center',0,2.64,-19.57,3.9);
+  label(model,'Purdue Memorial Union',0,2.64,19.57,4.6).rotation.y=Math.PI;
   const sign=label(model,'Stewart  ←     →  Union',3.23,2.08,0,3.8);
   sign.rotation.y=-Math.PI/2;
   return {id:'passage',name:'Stewart–PMU lower passage',model,floor,
     endpoints:{stewart:{spawn:[x,z-15.8],lookAt:[x,z+4]},union:{spawn:[x,z+15.8],lookAt:[x,z-4]}},
-    portals:[{label:'Up to Stewart Center',at:[x,z-18.0],to:'stewart',fromTunnel:true},
-      {label:'Up to Purdue Memorial Union',at:[x,z+18.0],to:'union',fromTunnel:true}],
+    portals:[{label:'Up to Stewart Center',at:[x,z-18.0],direction:[0,-1],to:'stewart',fromTunnel:true},
+      {label:'Up to Purdue Memorial Union',at:[x,z+18.0],direction:[0,1],to:'union',fromTunnel:true}],
     blocked(px,pz){return Math.abs(px-x)>3.10||Math.abs(pz-z)>19.49;}};
 }
 
@@ -208,7 +221,7 @@ function drawDistrictMap(canvas,here,position){
   ctx.textAlign='left';ctx.fillStyle='#8debf7';ctx.fillText('○  You',18,25);
 }
 
-export function createShiftDistrict({scene,ground,position,room,move,canCross,open}){
+export function createShiftDistrict({scene,ground,position,room,cross,canCross,open}){
   const rooms=new Map();
   const barriers=buildBarriers(scene,ground);
   const entrances=new T.Group();entrances.name='Night Shift building entrances';entrances.visible=false;scene.add(entrances);
@@ -232,7 +245,7 @@ export function createShiftDistrict({scene,ground,position,room,move,canCross,op
     return rooms.get(id);
   }
   const exteriorDoors=shiftBuildings.map(building=>({
-    label:'Enter '+building.name,at:building.outside,to:building.id,
+    label:'Enter '+building.name,at:building.outside,direction:building.direction,to:building.id,
   }));
   function nearest(ports,range){
     let result=null;
@@ -244,31 +257,43 @@ export function createShiftDistrict({scene,ground,position,room,move,canCross,op
     }
     return result;
   }
-  function portal(){
+  function currentDoors(){
     const here=room();
-    if(here?.id==='walc')return null;
-    return here?nearest(here.portals,2.15):nearest(exteriorDoors,4.0);
+    if(here?.id==='walc')return [];
+    return here?.portals??exteriorDoors;
   }
-  function useDoor(){
-    const target=portal();
+  function portal(){return nearest(currentDoors(),room()?2.15:4.0);}
+  function useDoor(target=portal()){
     if(!target||!canCross())return false;
-    if(target.out)move(null,target.out,[target.out[0],target.out[1]+5]);
-    else{
-      const next=getRoom(target.to);
-      if(target.end){
-        const end=next.endpoints[target.end];
-        move(next,end.spawn,end.lookAt);
-      }else if(target.fromTunnel){
-        const [x,z]=next.portals.find(p=>p.to==='passage').at;
-        move(next,[x,z+1.9],[x,z+8]);
-      }else move(next,next.spawn,next.lookAt);
+    if(target.out){
+      const {outside:[x,z],direction:[dx,dz]}=target.out;
+      return cross(target,null,[x,z],[x-dx*5,z-dz*5]);
     }
-    return true;
+    const next=getRoom(target.to);
+    if(target.end){
+      const end=next.endpoints[target.end];
+      return cross(target,next,end.spawn,end.lookAt);
+    }
+    if(target.fromTunnel){
+      const [x,z]=next.portals.find(p=>p.to==='passage').at;
+      return cross(target,next,[x,z+1.9],[x,z+8]);
+    }
+    return cross(target,next,next.spawn,next.lookAt);
   }
-  door.onclick=useDoor;
+  function walkThrough(nextX,nextZ){
+    for(const target of currentDoors()){
+      const [x,z]=target.at,[dx,dz]=target.direction;
+      const px=position.x-x,pz=position.z-z,nx=nextX-x,nz=nextZ-z;
+      if(Math.abs(nx*dz-nz*dx)<.86&&px*dx+pz*dz<=0&&nx*dx+nz*dz>0&&Math.hypot(px,pz)<1.4){
+        return useDoor(target);
+      }
+    }
+    return false;
+  }
+  door.onclick=()=>useDoor();
   return {
     activate(){barriers.visible=entrances.visible=true;},
-    useDoor,
+    useDoor,walkThrough,
     get mapOpen(){return districtMap.open;},
     showMap(){
       const here=room();

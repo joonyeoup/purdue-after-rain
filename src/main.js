@@ -358,7 +358,10 @@ async function boot(){
   const fires=campusFires(scene,world);
   const paintable=scene.children.slice();
   const squirrels=campusSquirrels(scene,world);
-  const deliveries=deliveryRobots(scene,world);
+  // The development match uses the same campus scenery with a separate ambient actor layer.
+  const ambient=import.meta.env?.PROD?scene:new T.Group();
+  if(ambient!==scene){ambient.name='Campus ambient actors';scene.add(ambient);}
+  const deliveries=deliveryRobots(ambient,world);
   const phi=buildPhiInterior(scene,finishMaterial);
   const walc=buildWalcInteriorTest(scene,finishMaterial);
   const store=buildAmpmInterior(scene,finishMaterial);
@@ -366,11 +369,11 @@ async function boot(){
   const fountainRun=createFountainRun(scene,world);
   const pondInteract=createPondInteract(world,fountainRun);
   const lionInteract=createLionFountainInteract(scene,world);
-  const neighborhood=neighborhoodScenes(scene,world,finishMaterial);
-  const tacoTruck=createTacoTruck(scene,world,meal=>{
+  const neighborhood=neighborhoodScenes(ambient,world,finishMaterial);
+  const tacoTruck=createTacoTruck(ambient,world,meal=>{
     worldNotice('You picked up '+meal.toLowerCase()+' from Marisol.');
   });
-  const fraternity=fraternityGreeters(scene,world);
+  const fraternity=fraternityGreeters(ambient,world);
   const lazyWoodStreetFootball=lazy.register({name:'woodStreetFootball',x:395,z:760,radius:420,paintableGroup:false,build:s=>buildWoodStreetFootball(s,world)});
   const woodStreetFootball={
     update:(...a)=>lazyWoodStreetFootball.update(...a),
@@ -391,18 +394,18 @@ async function boot(){
   }
 
   const sky=atmosphere(scene,renderer,materials.tier), updatePrecipitation=precipitation(scene);
-  const aircraft=buildAircraft(scene,world);
-  const flyable=buildFlyableAircraft(scene,world);
+  const aircraft=buildAircraft(ambient,world);
+  const flyable=buildFlyableAircraft(ambient,world);
   const parachute=buildParachute(scene,world);
   let flightCockpitPov=false, flightLookYaw=0, flightLookPitch=0;
   const scooter=scooterModel();scooter.visible=false;scene.add(scooter);
   let playerProfile=loadProfile();
   const avatar=customPerson(playerProfile);
   scene.add(avatar.model);
-  const pedestrians=students(scene,world,poi), transit=campusBuses(scene,world,poi);
-  const traffic=buildTraffic(scene,world), vehicles=streetLife(scene,world,traffic);
-  const special=buildBoilermakerSpecial(scene,world,traffic);
-  const bigDrum=buildWorldsLargestDrum(scene,world);
+  const pedestrians=students(ambient,world,poi), transit=campusBuses(ambient,world,poi);
+  const traffic=buildTraffic(scene,world), vehicles=streetLife(ambient,world,traffic);
+  const special=buildBoilermakerSpecial(ambient,world,traffic);
+  const bigDrum=buildWorldsLargestDrum(ambient,world);
   const guide=navigation(world);
   const shops=corridorShops(world,poi).filter(shop=>shop.name!=='The Pint');
   shops.push({name:'Red Wok',x:399.4,z:603.8,type:'restaurant',shop:true,buildingId:1040689750,address:'128 Pierce St.'});
@@ -438,7 +441,7 @@ async function boot(){
   const phiStairs=$('#phi-stairs'), phiDoor=$('#phi-door'), phiEntry=$('#phi-entry'), phiForm=$('#phi-entry-form');
   const walcDoor=$('#walc-test-door'), walcFade=$('#walc-crossing');
   const walcCouchActions=$('#walc-couch-actions');
-  let walcCrossing=null,nightShift=null,shiftDistrict=null;
+  let doorCrossing=null,nightShift=null,shiftDistrict=null;
   const fraternityDialog=$('#fraternity-challenge'), fraternityForm=$('#fraternity-answers');
   let challenger=null;
   const storeDoor=$('#ampm-door'), checkoutButton=$('#ampm-checkout'), shopDialog=$('#ampm-shop');
@@ -781,7 +784,7 @@ async function boot(){
   }
   function travel(p){
     if(!import.meta.env?.PROD&&nightShift?.active&&document.body.classList.contains('night-shift')){worldNotice('Walk to each building during Night Shift.');return;}
-    finishWalcCrossing();
+    finishDoorCrossing();
     setIndoors(null);
     neighborhood.ampm.resetChase();policeChase=false;
     health=100;lastHeat=-Infinity;
@@ -1265,30 +1268,39 @@ async function boot(){
     if(enter){pete.reset(true);sound.silence();special.silence();flyable.silence();parachute.cancel();parachute.silence();bigDrum.silence();campusMusic.silence();fountainRun.silenceAudio();}
   }
   phiDoor.addEventListener('click',useDoor);
-  function finishWalcCrossing(){
-    if(!walcCrossing)return;
-    walcCrossing=null;
+  function finishDoorCrossing(){
+    if(!doorCrossing)return;
+    doorCrossing=null;
     walcFade.hidden=true;
     walcFade.style.opacity='0';
     nextHud=0;
   }
-  function useWalcDoor(){
-    const enter=indoorRoom!==walc;
-    const atDoor=nearDoor(walc);
-    if(!playing||walcCrossing||((enter||!import.meta.env?.PROD&&nightShift?.active)&&!atDoor))return false;
+  function beginDoorCrossing({approach,heading,land,depart}){
+    if(doorCrossing)return false;
     if(reducedMotion){
-      crossDoor(walc,enter);
+      land();
       return true;
     }
-    walcCrossing={enter,atDoor,time:0,fromX:position.x,fromZ:position.z,passed:false};
+    doorCrossing={approach,land,depart,time:0,from:[position.x,position.z],arrival:null};
     walcFade.hidden=false;
     walcDoor.hidden=true;
     clear();resetEmotes();velocity.set(0,0,0);
-    if(atDoor){
-      yaw=enter?Math.PI/2:-Math.PI/2;pitch=-.02;
-      avatar.model.rotation.y=yaw;
+    if(approach){
+      yaw=heading;pitch=-.02;
+      avatar.model.rotation.y=Math.PI-yaw;
     }
     return true;
+  }
+  function useWalcDoor(){
+    const enter=indoorRoom!==walc;
+    const atDoor=nearDoor(walc);
+    if(!playing||((enter||!import.meta.env?.PROD&&nightShift?.active)&&!atDoor))return false;
+    return beginDoorCrossing({
+      approach:atDoor?[enter?walc.exterior[0]+.38:23.31,walc.exterior[1]]:null,
+      heading:enter?Math.PI/2:-Math.PI/2,
+      land:()=>crossDoor(walc,enter),
+      depart:[enter?.79:-.88,0],
+    });
   }
   function walkThroughWalc(nextX,nextZ){
     const leaving=indoorRoom===walc;
@@ -1301,39 +1313,35 @@ async function boot(){
       nextX>=threshold&&nextX>position.x;
     return crossing&&nearDoor(walc)&&useWalcDoor();
   }
-  function animateWalcCrossing(dt){
-    const crossing=walcCrossing;
+  function animateDoorCrossing(dt){
+    const crossing=doorCrossing;
     if(!crossing)return;
-    const {enter,atDoor,fromX,fromZ}=crossing;
     const t=Math.min(1,crossing.time+=dt/.82);
+    const opacity=T.MathUtils.smoothstep(1-Math.abs(t-.5)*2,.13,.92);
+    walcFade.style.opacity=String(opacity);
     let oldX=position.x,oldZ=position.z;
     if(t<.5){
-      if(!atDoor){
-        walcFade.style.opacity=String(T.MathUtils.smoothstep(t*2,.13,.92));
-        return;
-      }
-      position.x=T.MathUtils.lerp(fromX,enter?walc.exterior[0]+.38:23.31,t*2);
-      position.z=T.MathUtils.lerp(fromZ,walc.exterior[1],t*2);
+      if(!crossing.approach)return;
+      position.x=T.MathUtils.lerp(crossing.from[0],crossing.approach[0],t*2);
+      position.z=T.MathUtils.lerp(crossing.from[1],crossing.approach[1],t*2);
     }else{
-      if(!crossing.passed){
-        crossDoor(walc,enter);
-        crossing.passed=true;
-        oldX=position.x;oldZ=position.z;
+      if(!crossing.arrival){
+        crossing.land();
+        crossing.arrival=[position.x,position.z];
+        [oldX,oldZ]=crossing.arrival;
       }
-      const startX=enter?walc.spawn[0]:walc.exterior[0];
-      position.x=startX+(enter?.79:-.88)*(2*t-1);
-      position.z=walc.exterior[1];
+      position.x=crossing.arrival[0]+crossing.depart[0]*(2*t-1);
+      position.z=crossing.arrival[1]+crossing.depart[1]*(2*t-1);
     }
-    position.y=(indoors?walc.floor:world.ground(position.x,position.z))+.30;
+    position.y=(indoors?indoorRoom.floor:world.ground(position.x,position.z))+.30;
     walking+=Math.hypot(position.x-oldX,position.z-oldZ);
-    avatar.model.rotation.y=yaw;
+    avatar.model.rotation.y=Math.PI-yaw;
     avatar.pose(walking,t<1,false,0,0,runtime);
-    walcFade.style.opacity=String(T.MathUtils.smoothstep(1-Math.abs(t-.5)*2,.13,.92));
-    if(t===1)finishWalcCrossing();
+    if(t===1)finishDoorCrossing();
   }
   walcDoor.addEventListener('click',useWalcDoor);
   function respondToWalcCouchNpc(report){
-    if(indoorRoom!==walc||walcCrossing||!walc.respondToCouchNpc(position,report))return;
+    if(indoorRoom!==walc||doorCrossing||!walc.respondToCouchNpc(position,report))return;
     walcCouchActions.hidden=true;
     if(report)worldNotice('Reported to WALC staff.');
   }
@@ -1448,7 +1456,7 @@ async function boot(){
   $('#settings-button').addEventListener('click',()=>open(settings));
   function openCampusMap(){
     if(!import.meta.env?.PROD&&nightShift?.active){
-      if(!nightShift.busy)shiftDistrict.showMap();
+      if(!doorCrossing&&!nightShift.busy)shiftDistrict.showMap();
     }else open(dialogMap);
   }
   $('#map-button').addEventListener('click',openCampusMap);
@@ -1532,6 +1540,7 @@ async function boot(){
     online.setEnabled(true);
   });
   function canSpeakNearby(){
+    if(!import.meta.env?.PROD&&nightShift?.active)return false;
     return playing&&!indoors&&!paintDialog.open&&!story?.modal&&grounded&&!riding&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&!slayterSled()?.active()&&
       !dialogMap.open&&!settings.open&&!chatDialog.open&&!studentDialog.open&&!canAcceptAmpmOffer();
   }
@@ -1811,11 +1820,12 @@ async function boot(){
     if(!import.meta.env?.PROD&&shiftDistrict?.mapOpen)return;
     if(!playing)return;
     if(!import.meta.env?.PROD&&nightShift?.active){
-      if(nightShift.busy)return;
+      if(doorCrossing||nightShift.busy)return;
       if(!event.repeat&&event.code==='KeyI'){
         if(!shiftDistrict.useDoor()&&(indoorRoom===walc||nearDoor(walc)))useWalcDoor();
       }else if(!event.repeat&&event.code==='KeyE')nightShift.interact();
       else if(!event.repeat&&event.code==='KeyF')toggleFirstPerson();
+      else if(!event.repeat&&event.code==='KeyK')meetSquirrel();
       if(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code)){
         event.preventDefault();pressed.add(event.code);
       }
@@ -2261,7 +2271,7 @@ async function boot(){
     [velocity.x,velocity.z]=cushionBoundary(dt,velocity.x,velocity.z);
     const [x,z]=clampPlayable(position.x+velocity.x*dt,position.z+velocity.z*dt);
     const y=position.y+velocity.y*dt;
-    if(walkThroughWalc(x,z))return;
+    if(walkThroughWalc(x,z)||(!import.meta.env?.PROD&&nightShift?.active&&shiftDistrict.walkThrough(x,z)))return;
     const previousZ=position.z;
     if(!blocked(x,position.z,Math.max(y,position.y)))position.x=x;else velocity.x*=.05;
     if(!blocked(position.x,z,Math.max(y,position.y)))position.z=z;else velocity.z*=.05;
@@ -2557,9 +2567,9 @@ async function boot(){
     if(phiStair)phiStairs.firstElementChild.textContent=phiStair.title;
     phiDoor.hidden=!nearDoor();
     phiDoor.firstChild.textContent=indoors?'Leave Phi Delta Theta ':'Enter Phi Delta Theta ';
-    walcDoor.hidden=Boolean(walcCrossing)||((indoorRoom!==walc||!import.meta.env?.PROD&&nightShift?.active)&&!nearDoor(walc));
+    walcDoor.hidden=Boolean(doorCrossing)||((indoorRoom!==walc||!import.meta.env?.PROD&&nightShift?.active)&&!nearDoor(walc));
     walcDoor.firstElementChild.textContent=indoors?'Leave WALC':'Enter WALC';
-    walcCouchActions.hidden=indoorRoom!==walc||Boolean(walcCrossing)||!import.meta.env?.PROD&&nightShift?.active||!walc.nearCouchNpc(position);
+    walcCouchActions.hidden=indoorRoom!==walc||Boolean(doorCrossing)||!import.meta.env?.PROD&&nightShift?.active||!walc.nearCouchNpc(position);
     storeDoor.hidden=!nearDoor(store);
     storeDoor.firstChild.textContent=indoors?'Leave AM:PM ':'Enter AM:PM ';
     checkoutButton.hidden=!canCheckout();
@@ -2704,7 +2714,7 @@ async function boot(){
     nextHud=0;
   }
   function updatePlayer(dt){
-    if(!playing||walcCrossing||!import.meta.env?.PROD&&(nightShift?.busy||shiftDistrict?.mapOpen)||story?.modal||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
+    if(!playing||doorCrossing||!import.meta.env?.PROD&&(nightShift?.busy||shiftDistrict?.mapOpen)||story?.modal||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
     if(ampmArrest!==null){
       const elapsed=runtime-ampmArrest;
       avatar.pose(0,false);
@@ -2715,7 +2725,7 @@ async function boot(){
     }
     if(!isCaught()){
       physics(dt);
-      if(walcCrossing)return;
+      if(doorCrossing)return;
       if(!indoors&&!bus&&!story?.active&&(import.meta.env?.PROD||!nightShift?.active)&&!policeChase&&ampmArrest===null&&pete.phase==='quiet'&&isUnderBellTower(world.bellTower,position.x,position.y,position.z)){
         triggerBellTowerCurse();
         return;
@@ -2743,7 +2753,7 @@ async function boot(){
   let drawLecture,makeLectureRoom;
   function render(dt){
     if(contextLost)return;
-    animateWalcCrossing(dt);
+    animateDoorCrossing(dt);
     if(imDialog.open){
       if(online.enabled)online.update(dt,position,avatar.model.rotation.y,0,0,legacyCoatIndex(playerProfile),0);
       imSports.frame();
@@ -2761,16 +2771,19 @@ async function boot(){
       return;
     }
     runtime+=dt;climate();passport.step(dt);
+    const quietCampus=!import.meta.env?.PROD&&nightShift?.active;
     if(indoorRoom===phi)phi.update(runtime);
     if(indoorRoom===walc)walc.update(runtime);
     const tier=materials.tier.value, evening=world.evening.value;
     if((import.meta.env?.PROD||!reviewView)&&!dialogMap.open&&!settings.open&&!characterDialog.open){
-      transit.update(dt,evening);pedestrians.update(dt,clock,position,talking,tier,weather);vehicles.update(dt,runtime,position,evening,tier);special.update(dt,runtime,position,yaw,evening,tier,indoors,soundSetting.checked);bigDrum.update(dt,runtime,clock,position,yaw,tier,indoors,soundSetting.checked);campusMusic.update(dt,clock,position,yaw,indoors,weather,soundSetting.checked);
+      if(!quietCampus){
+        transit.update(dt,evening);pedestrians.update(dt,clock,position,talking,tier,weather);vehicles.update(dt,runtime,position,evening,tier);special.update(dt,runtime,position,yaw,evening,tier,indoors,soundSetting.checked);bigDrum.update(dt,runtime,clock,position,yaw,tier,indoors,soundSetting.checked);campusMusic.update(dt,clock,position,yaw,indoors,weather,soundSetting.checked);
+      }
       if(!studentDialog.open&&!fraternityDialog.open)updatePlayer(dt);
     }
     if(playing)online.update(dt,position,avatar.model.rotation.y,
       Math.min(38,Math.hypot(velocity.x,velocity.z)),bus?2:riding?1:0,legacyCoatIndex(playerProfile),(crouching?crouchFlag:0)|currentGesture());
-    challengeFraternity(fraternity.update(position,runtime,playing&&!indoors));
+    if(!quietCampus)challengeFraternity(fraternity.update(position,runtime,playing&&!indoors));
     if(impact>0){
       impact=Math.max(0,impact-dt*3.6);
       peteImpact.style.opacity=impact*(reducedMotion?.24:.66);
@@ -2788,9 +2801,14 @@ async function boot(){
     }else if(runtime-lastHeat>3)health=Math.min(100,health+dt*14);
     squirrels.update(runtime,position,playing&&!story?.active&&!indoors,reducedMotion);
     fountainRun.update(dt,runtime,position,velocity,grounded,{playing,indoors,bus:Boolean(bus),storyActive:Boolean(story?.active),soundEnabled:soundSetting.checked,worldNotice,guide});
-    deliveries.update(dt,position,playing&&!indoors);
-    tacoTruck.update(clock,position,playing&&!indoors&&!riding&&!bus&&!anchor&&!isCaught()&&!policeChase);
-    traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);lionInteract.updateEffects(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest,dt,yaw,canUseFootball(),worldNotice,weather);woodStreetFootball.update(dt,runtime,camera.position,position,yaw,canUseFootball(),worldNotice);
+    if(!quietCampus){
+      deliveries.update(dt,position,playing&&!indoors);
+      tacoTruck.update(clock,position,playing&&!indoors&&!riding&&!bus&&!anchor&&!isCaught()&&!policeChase);
+    }
+    traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);lionInteract.updateEffects(dt);view(dt);
+    if(!quietCampus){
+      neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest,dt,yaw,canUseFootball(),worldNotice,weather);woodStreetFootball.update(dt,runtime,camera.position,position,yaw,canUseFootball(),worldNotice);
+    }
     if(playing&&woodStreetFootball.dieStatus(position).active)syncDieHud();
     if(playing&&neighborhood.sports.status(position).active)syncSportsHud();
     lazy.updateProximity(camera.position.x,camera.position.z,{maxBuilds:touch?1:2});
@@ -2813,6 +2831,7 @@ async function boot(){
     flyable.update(dt,runtime,camera.position,evening,weather,tier,indoors,soundSetting.checked);
     parachute.update(dt,runtime,camera.position,weather,soundSetting.checked);
     const filming=!import.meta.env?.PROD&&nightShift?.recording&&indoorRoom===walc;
+    if(quietCampus&&indoorRoom===walc)walc.showIncidentReplay(filming,runtime);
     if(!import.meta.env?.PROD&&nightShift?.active){
       if(filming){
         const [x,z]=nightShift.recordingTarget;
@@ -2920,35 +2939,47 @@ async function boot(){
       main:'First floor',upper:'Second floor',third:'Third floor',basement:'Basement',
     })[walc.level],level:walc.level}:indoorRoom;
     shiftDistrict=createShiftDistrict({scene,ground:world.ground,position,room:shiftRoom,open,
-      canCross:()=>playing&&grounded&&!walcCrossing&&!nightShift?.busy&&!document.querySelector('dialog[open]'),
-      move(room,[x,z],[lookX,lookZ]){
-        closeConversations();clear();resetEmotes();guide.clear();
-        velocity.set(0,0,0);
-        const old=indoorRoom;
-        if(old?.id&&old.model)old.model.visible=false;
-        setIndoors(room);
-        if(room)room.model.visible=true;
-        position.set(x,(room?room.floor:world.ground(x,z))+.30,z);
-        yaw=Math.atan2(lookX-x,z-lookZ);pitch=-.02;
-        avatar.model.rotation.y=Math.PI-yaw;
-        grounded=true;snapCamera=true;nextHud=0;lastCullX=Infinity;
-        focus=room?.name??'Night Shift district';
+      canCross:()=>playing&&grounded&&!doorCrossing&&!nightShift?.busy&&!document.querySelector('dialog[open]'),
+      cross(port,room,[x,z],[lookX,lookZ]){
+        const [dx,dz]=port.direction;
+        const angle=Math.atan2(lookX-x,z-lookZ);
+        return beginDoorCrossing({
+          approach:[port.at[0]+dx*.38,port.at[1]+dz*.38],
+          heading:Math.atan2(dx,-dz),
+          depart:[Math.sin(angle)*.80,-Math.cos(angle)*.80],
+          land(){
+            closeConversations();clear();resetEmotes();guide.clear();
+            velocity.set(0,0,0);
+            const old=indoorRoom;
+            if(old?.id&&old.model)old.model.visible=false;
+            setIndoors(room);
+            if(room)room.model.visible=true;
+            position.set(x,(room?room.floor:world.ground(x,z))+.30,z);
+            yaw=angle;pitch=-.02;
+            avatar.model.rotation.y=Math.PI-yaw;
+            grounded=true;snapCamera=true;nextHud=0;lastCullX=Infinity;
+            focus=room?.name??'Night Shift district';
+          },
+        });
       },
     });
     nightShift=createNightShift({scene,canvas,position,headingForCart:()=>avatar.model.rotation.y,
-      zone:()=>walcCrossing?'transition':indoorRoom===walc?walc.level:indoorRoom?.id??'outdoors',open,
+      zone:()=>doorCrossing?'transition':indoorRoom===walc?walc.level:indoorRoom?.id??'outdoors',open,
       onStart(){
         start(false);
         document.body.classList.add('night-shift');
         clockPreview=21;nextClimate=-1;syncTimeUI();
         onlineSetting.checked=false;onlineSetting.disabled=true;online.setEnabled(false);
+        ambient.visible=false;
+        for(const entry of [lazyWoodStreetFootball,lazyChaunceyPatios,lazyGumballAlley,lazySlayterHill]){
+          entry.holder.visible=false;
+        }
+        walc.setUnstaffed();
         shiftDistrict.activate();
         crossDoor(walc,true);
-        walc.censorCouch();
       },
       prepareRecording(){
         clear();velocity.set(0,0,0);
-        walc.censorCouch();
       },
       submitReport:()=>walc.fileCouchReport(),
     });
@@ -3101,7 +3132,8 @@ async function boot(){
       snapPhoto:()=>photoMode.snap(),
       phiFloor:()=>indoorRoom===phi?phi.level:null,
       modelPhiDeparted:neighborhood.modelPhi.departed,
-      nightShift:()=>nightShift?{...nightShift.debug(),...shiftDistrict.debug()}:null,
+      nightShift:()=>nightShift?{...nightShift.debug(),...shiftDistrict.debug(),
+        crossing:Boolean(doorCrossing),ambientVisible:ambient.visible,squirrelsVisible:squirrels.visible}:null,
       nightShiftBlocked:(x,z,y)=>blocked(x,z,y??world.ground(x,z)+.30),
       walcTest:()=>({inside:indoorRoom===walc,level:walc.level,...walc.stats()}),
       fraternityGreeters:()=>fraternity.greeters.map(({name,x,y,z})=>({name,x,y,z})),

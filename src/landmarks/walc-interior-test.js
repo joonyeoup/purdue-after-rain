@@ -52,7 +52,7 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
   root.position.y=base;
   root.visible=false;
   scene.add(root);
-  let shell, studyRoom, elevation=0;
+  let shell, studyRoom, elevation=0, unstaffed=false;
   const basementCollision=[], shellCollision=[], studyCollision=[], galleryCollision=[];
   let workstations,couchNpc,couchBlur,administrator;
   let couchReported=false, couchBlurred=false, couchDismissed=false, couchEncountered=false;
@@ -159,7 +159,7 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
     addElevatorSigns(group);
     addExitSign(group);
     addVendingHeader(group);
-    if(!couchReported){
+    if(!unstaffed&&!couchReported){
       couchNpc=person('#745351','#b18464',6);
       couchNpc.model.name='WALC couch NPC';
       couchNpc.model.visible=false;
@@ -431,7 +431,7 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
       box(.80,.063,.51,x,basement+.065,z,palette.steel);
       for(const dz of [-.94,.94])for(const dx of [-.50,.50]){
         chair(builder,x+dx,basement,z+dz,dz>0,'#575f61');
-        if(Math.sign(dx)*Math.sign(dz)!==(table%2?-1:1))continue;
+        if(unstaffed||Math.sign(dx)*Math.sign(dz)!==(table%2?-1:1))continue;
         const index=table*2+Number(dz>0);
         addSeatedStudent(builder,{x:x+dx,z:z+dz,floor:basement,yaw:dz>0?Math.PI:0,index});
         box(.28,.022,.235,x+dx,basement+.811,z+Math.sign(dz)*.30,'#e4ddc9');
@@ -487,7 +487,7 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
         for(const dx of [-.58,.58])box(.055,.70,.55,x+dx,.37,z,trim);
         chair(builder,x,basement,z+.76,true,'#575f65');
         basementCollision.push([x-.7,x+.7,z-.38,z+1.0]);
-        if((row+col+index)%2)continue;
+        if(unstaffed||(row+col+index)%2)continue;
         const student=index*classroomRows*classroomSeatsPerRow+row*classroomSeatsPerRow+col;
         addSeatedStudent(builder,{x,z:z+.76,floor:basement,yaw:Math.PI,index:student});
         box(.28,.022,.235,x,.812,z+.19,student%3?'#e4ddc9':'#76828a');
@@ -723,7 +723,7 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
         box(.44,.045,.067,seatX,rise+.073,dz,steel);
         box(.067,.045,.44,seatX,rise+.073,dz,steel);
         studyCollision.push([x+seatX-.25,x+seatX+.25,z+dz-.25,z+dz+.25]);
-        if(!seated)continue;
+        if(unstaffed||!seated)continue;
         addSeatedStudent(builder,{x:x+seatX,z:z+dz,floor:rise,yaw:-side*Math.PI/2,index:studentCount++,hands});
       }
     }
@@ -899,12 +899,14 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
     addGlazing(group,glazing,.24);
     workstations=addWorkstationDetails(group,stations);
     addWallPhoto(group,muralUrl,'WALC Reading Room mural',muralWidth,muralHeight,muralX,muralY,front+.40);
-    administrator=person('#4d5e68','#a77a62',0,{backpack:false});
-    administrator.model.name='WALC administrator';
-    administrator.model.position.set(deskX,rise,deskZ-.85);
-    administrator.pose(0,false);
-    administrator.gesture(-.65,-.54,.09,-.09);
-    group.add(administrator.model);
+    if(!unstaffed){
+      administrator=person('#4d5e68','#a77a62',0,{backpack:false});
+      administrator.model.name='WALC administrator';
+      administrator.model.position.set(deskX,rise,deskZ-.85);
+      administrator.pose(0,false);
+      administrator.gesture(-.65,-.54,.09,-.09);
+      group.add(administrator.model);
+    }
     const backdrop=new T.BoxGeometry(107,44,100).translate(-30.5,21,136);
     const points=backdrop.getAttribute('position');
     const colors=new Float32Array(points.count*3);
@@ -1070,9 +1072,17 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
     update,
     nearCouchNpc,
     respondToCouchNpc,
-    censorCouch(){
-      couchBlurred=true;
-      if(couchNpc)couchNpc.model.visible=false;
+    setUnstaffed(){unstaffed=true;},
+    showIncidentReplay(visible,time){
+      if(!unstaffed||!shell||couchReported)return;
+      if(visible&&!couchBlur){addCouchBlur();couchBlur.name='Archived couch incident replay';}
+      if(!couchBlur)return;
+      couchBlur.visible=visible;
+      if(visible){
+        const pulse=Math.sin(time*8.5);
+        couchBlur.position.set(couchSpot.x+.17*pulse,third+.88+.045*pulse,couchSpot.z);
+        couchBlur.material.rotation=.075*pulse;
+      }
     },
     fileCouchReport,
     stairMotion(x,z,y,dz){
@@ -1107,9 +1117,10 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
       return {shell:Boolean(shell),studyRoom:Boolean(studyRoom),
         basementClassrooms:shell?basementRooms.length:0,
         basementSeats:shell?basementRooms.length*classroomRows*classroomSeatsPerRow:0,
-        basementStudents:shell?basementRooms.length*classroomRows*classroomSeatsPerRow/2:0,
-        basementStudyStudents:shell?basementStudyTables.length*2:0,firstFloorClassrooms:shell?firstFloorRooms.length:0,
+        basementStudents:shell&&!unstaffed?basementRooms.length*classroomRows*classroomSeatsPerRow/2:0,
+        basementStudyStudents:shell&&!unstaffed?basementStudyTables.length*2:0,firstFloorClassrooms:shell?firstFloorRooms.length:0,
         workstations:workstations?.stationCount??0,studyingStudents:workstations?.studentCount??0,
+        administratorPresent:Boolean(administrator),couchActorPresent:Boolean(couchNpc),
         couchNpcX:couchNpc?.model.visible?couchNpc.model.position.x:null,
         couchBlurX:couchBlur?.visible?couchBlur.position.x:null,couchReported};
     },

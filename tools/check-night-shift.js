@@ -22,6 +22,10 @@ try{
   await page.goto('http://127.0.0.1:'+port);
   await page.getByRole('button',{name:'Campus Night Shift',exact:true}).click({timeout:60000});
   assert.equal(await page.evaluate(()=>campusDebug.walcTest().inside),true);
+  assert.equal(await page.evaluate(()=>campusDebug.nightShift().ambientVisible),false);
+  assert.equal(await page.evaluate(()=>campusDebug.walcTest().administratorPresent),false);
+  assert.equal(await page.evaluate(()=>campusDebug.walcTest().couchActorPresent),false);
+  assert.equal(await page.evaluate(()=>campusDebug.walcTest().studyingStudents),0);
   const panel=page.locator('#night-shift');
   const interaction=panel.locator('#shift-interact');
   const dialog=page.locator('#shift-work');
@@ -120,8 +124,14 @@ try{
     await page.evaluate(([x,z,y])=>{campusDebug.setPosition(x,z,y);campusDebug.step(14);},[x,z,y]);
   }
   async function useDoor(label,zone){
-    await panel.getByRole('button',{name:label}).click();
-    await page.waitForFunction(zone=>campusDebug.nightShift().zone===zone,zone);
+    const button=panel.getByRole('button',{name:label});
+    await button.waitFor();
+    assert.equal(await button.evaluate(element=>{
+      element.click();
+      return campusDebug.nightShift().crossing&&!document.querySelector('#walc-crossing').hidden;
+    }),true);
+    await page.waitForFunction(zone=>campusDebug.nightShift().zone===zone&&!campusDebug.nightShift().crossing,zone);
+    await page.locator('#walc-crossing').waitFor({state:'hidden'});
   }
   await positionAt(48,124.9,-61.7);
   assert.equal(await page.evaluate(()=>campusDebug.nightShiftBlocked(48,124.9,-61.7)),true);
@@ -151,6 +161,7 @@ try{
       toUnion:Math.min(...queue.filter(([x,z])=>Math.hypot(214-x,470-z)<8).map(point=>visited.get(point.join(',')))),
     };
   });
+  await page.waitForFunction(()=>campusDebug.nightShift().squirrelsVisible>0);
   assert.equal(walkable.wall,true);
   assert.ok(walkable.buildings.every(door=>door.doorUnblocked&&door.nearRoute),JSON.stringify(walkable.buildings));
   assert.ok(walkable.toUnion>400&&walkable.toUnion<720,JSON.stringify(walkable));
@@ -215,9 +226,9 @@ try{
   await page.screenshot({path:'labs/night-shift-lower-passage.png'});
   // Walk the length of the lower level through the actual first-person controls.
   await page.keyboard.down('KeyW');
-  await page.evaluate(()=>campusDebug.step(518));
+  await page.waitForFunction(()=>campusDebug.nightShift().crossing,{},{timeout:20000});
   await page.keyboard.up('KeyW');
-  await useDoor('Up to Purdue Memorial Union','union');
+  await page.waitForFunction(()=>campusDebug.nightShift().zone==='union'&&!campusDebug.nightShift().crossing);
   await approach('events');
   await interaction.getByText(deliveryTitle,{exact:true}).click();
   await dialog.getByText('Packet '+code,{exact:true}).waitFor();
