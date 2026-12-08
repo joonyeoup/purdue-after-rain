@@ -228,7 +228,7 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
   }
   function report(job){
     if(!clip){
-      show(job.title,'Record a three-second copy of the blurred security replay at the couch. Take it to the second-floor admin desk.',[
+      show(job.title,'Record a three-second copy of the security replay at the couch. Take it to the second-floor admin desk.',[
         button('Record video',startVideo),
       ]);
       return;

@@ -1,11 +1,14 @@
+import { attachNightShiftRooms } from './night-shift-rooms.js';
 import { roomEffects } from './world-effects.js';
 import { imMatches } from './im-matches.js';
 import { roomPayloadLimit } from '../src/chat-rules.js';
 import { WebSocketServer } from 'ws';
 import { acceptsRoom, openRoom, roomLimit, roomMessage, roomPlayer } from './room.js';
 
-export function attachRoom(server, now = Date.now) {
+export function attachRoom(server, now = Date.now, allowNightShift=false) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: roomPayloadLimit });
+  const shift=allowNightShift?new WebSocketServer({noServer:true,maxPayload:roomPayloadLimit}):null;
+  if(shift)attachNightShiftRooms(shift,now);
   const peers = new Map();
   const effects=roomEffects();
   const sports=imMatches((id,packet)=>{
@@ -15,11 +18,12 @@ export function attachRoom(server, now = Date.now) {
   });
   server.on('upgrade', (request,socket,head) => {
     const url = 'http://' + request.headers.host + request.url;
-    if (request.url !== '/room' || !acceptsRoom(url,request.headers.upgrade,request.headers.origin)) {
+    const lane=request.url==='/room'?wss:request.url==='/night-shift-room'?shift:null;
+    if (!lane || !acceptsRoom(url,request.headers.upgrade,request.headers.origin)) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
-    wss.handleUpgrade(request,socket,head,ws => wss.emit('connection',ws));
+    lane.handleUpgrade(request,socket,head,ws=>lane.emit('connection',ws));
   });
 
   function broadcast(sender, message) {
