@@ -441,7 +441,7 @@ async function boot(){
   const phiStairs=$('#phi-stairs'), phiDoor=$('#phi-door'), phiEntry=$('#phi-entry'), phiForm=$('#phi-entry-form');
   const walcDoor=$('#walc-test-door'), walcFade=$('#walc-crossing');
   const walcCouchActions=$('#walc-couch-actions');
-  let doorCrossing=null,nightShift=null,shiftDistrict=null;
+  let doorCrossing=null,nightShift=null,shiftDistrict=null,shiftMatch=null;
   const fraternityDialog=$('#fraternity-challenge'), fraternityForm=$('#fraternity-answers');
   let challenger=null;
   const storeDoor=$('#ampm-door'), checkoutButton=$('#ampm-checkout'), shopDialog=$('#ampm-shop');
@@ -1820,7 +1820,10 @@ async function boot(){
     if(!import.meta.env?.PROD&&shiftDistrict?.mapOpen)return;
     if(!playing)return;
     if(!import.meta.env?.PROD&&nightShift?.active){
-      if(doorCrossing||nightShift.busy)return;
+      if(doorCrossing||nightShift.busy||shiftMatch?.busy)return;
+      if(!event.repeat&&event.code==='KeyT'){shiftMatch.showChat();return;}
+      if(shiftMatch.eliminated)return;
+      if(!event.repeat&&event.code==='KeyX'){shiftMatch.strike();return;}
       if(!event.repeat&&event.code==='KeyI'){
         if(!shiftDistrict.useDoor()&&(indoorRoom===walc||nearDoor(walc)))useWalcDoor();
       }else if(!event.repeat&&event.code==='KeyE')nightShift.interact();
@@ -2715,7 +2718,7 @@ async function boot(){
     nextHud=0;
   }
   function updatePlayer(dt){
-    if(!playing||doorCrossing||!import.meta.env?.PROD&&(nightShift?.busy||shiftDistrict?.mapOpen)||story?.modal||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
+    if(!playing||doorCrossing||!import.meta.env?.PROD&&(nightShift?.busy||shiftDistrict?.mapOpen||shiftMatch?.busy||shiftMatch?.eliminated)||story?.modal||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
     if(ampmArrest!==null){
       const elapsed=runtime-ampmArrest;
       avatar.pose(0,false);
@@ -2841,6 +2844,7 @@ async function boot(){
       }
       shiftDistrict.update();
       nightShift.update(dt);
+      shiftMatch.update(dt);
     }
     const avatarVisible=avatar.model.visible;
     if(filming)avatar.model.visible=false;
@@ -2933,14 +2937,14 @@ async function boot(){
   await pete.prepareRender(renderer,camera);
   render(0);
   if(!import.meta.env?.PROD){
-    const [{createNightShift},{createShiftDistrict}]=await Promise.all([
-      import('./night-shift.js'),import('./night-shift-district.js'),
+    const [{createNightShift},{createShiftDistrict},{createNightShiftMatch}]=await Promise.all([
+      import('./night-shift.js'),import('./night-shift-district.js'),import('./night-shift-match.js'),
     ]);
     const shiftRoom=()=>indoorRoom===walc?{id:'walc',name:'WALC · '+({
       main:'First floor',upper:'Second floor',third:'Third floor',basement:'Basement',
     })[walc.level],level:walc.level}:indoorRoom;
-    shiftDistrict=createShiftDistrict({scene,ground:world.ground,position,room:shiftRoom,open,
-      canCross:()=>playing&&grounded&&!doorCrossing&&!nightShift?.busy&&!document.querySelector('dialog[open]'),
+    shiftDistrict=createShiftDistrict({scene,ground:world.ground,position,room:shiftRoom,open,walc,
+      canCross:()=>playing&&grounded&&!doorCrossing&&!nightShift?.busy&&!shiftMatch?.eliminated&&!document.querySelector('dialog[open]'),
       cross(port,room,[x,z],[lookX,lookZ]){
         const [dx,dz]=port.direction;
         const angle=Math.atan2(lookX-x,z-lookZ);
@@ -2954,7 +2958,7 @@ async function boot(){
             const old=indoorRoom;
             if(old?.id&&old.model)old.model.visible=false;
             setIndoors(room);
-            if(room)room.model.visible=true;
+            if(room?.model)room.model.visible=true;
             position.set(x,(room?room.floor:world.ground(x,z))+.30,z);
             yaw=angle;pitch=-.02;
             avatar.model.rotation.y=Math.PI-yaw;
@@ -2964,8 +2968,9 @@ async function boot(){
         });
       },
     });
-    nightShift=createNightShift({scene,canvas,position,headingForCart:()=>avatar.model.rotation.y,
-      zone:()=>doorCrossing?'transition':indoorRoom===walc?walc.level:indoorRoom?.id??'outdoors',open,
+    const shiftZone=()=>doorCrossing?'transition':indoorRoom===walc?walc.level:indoorRoom?.id??'outdoors';
+    shiftMatch=createNightShiftMatch({scene,avatar,position,zone:shiftZone,open,clear,blocked});
+    nightShift=createNightShift({scene,canvas,position,headingForCart:()=>avatar.model.rotation.y,zone:shiftZone,open,
       onStart(){
         start(false);
         document.body.classList.add('night-shift');
@@ -3134,7 +3139,7 @@ async function boot(){
       phiFloor:()=>indoorRoom===phi?phi.level:null,
       modelPhiDeparted:neighborhood.modelPhi.departed,
       nightShift:()=>nightShift?{...nightShift.debug(),...shiftDistrict.debug(),
-        crossing:Boolean(doorCrossing),ambientVisible:ambient.visible,squirrelsVisible:squirrels.visible}:null,
+        crossing:Boolean(doorCrossing),match:shiftMatch.debug(),ambientVisible:ambient.visible,squirrelsVisible:squirrels.visible}:null,
       nightShiftBlocked:(x,z,y)=>blocked(x,z,y??world.ground(x,z)+.30),
       nightShiftAim(x,z){yaw=Math.atan2(x-position.x,position.z-z);pitch=0;snapCamera=true;},
       walcTest:()=>({inside:indoorRoom===walc,level:walc.level,...walc.stats()}),

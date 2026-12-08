@@ -30,12 +30,39 @@
   <button id="shift-interact" type="button" hidden></button>
   <button id="shift-door" type="button" hidden>Use entrance <kbd>I</kbd></button>
   <p id="shift-rec" role="status" hidden>● Recording video…</p>
+  <div class="shift-room-tools">
+    <button id="shift-room-button" type="button">Private room</button>
+    <button id="shift-room-chat-button" type="button" hidden>Chat <kbd>T</kbd></button>
+    <button id="shift-hammer" type="button" hidden>Swing hammer <kbd>X</kbd></button>
+  </div>
+  <p id="shift-match-status" role="status" hidden></p>
+  <p id="shift-match-feedback" role="status"></p>
 </aside>
+<dialog id="shift-lobby" aria-labelledby="shift-lobby-title">
+  <div class="dialog-head"><h2 id="shift-lobby-title">Private Night Shift room</h2><button type="button" data-close>Close</button></div>
+  <p id="shift-room-message" role="status"></p>
+  <label>Player name <input id="shift-room-name" maxlength="22" autocomplete="off"></label>
+  <label>Room code <input id="shift-room-code" maxlength="5" autocomplete="off" spellcheck="false"></label>
+  <div class="dialog-actions">
+    <button id="shift-room-create" type="button">Create room</button>
+    <button id="shift-room-join" type="button">Join room</button>
+    <button id="shift-room-start" type="button" hidden>Start round</button>
+    <button id="shift-room-leave" type="button" hidden>Leave room</button>
+  </div>
+</dialog>
+<dialog id="shift-room-chat" aria-labelledby="shift-room-chat-title">
+  <div class="dialog-head"><h2 id="shift-room-chat-title">Night Shift room chat</h2><button type="button" data-close>Close</button></div>
+  <ol id="shift-room-log" role="log" aria-label="Room messages"></ol>
+  <form id="shift-room-form">
+    <input id="shift-room-draft" aria-label="Message" maxlength="160" autocomplete="off" autofocus>
+    <button type="submit">Send</button>
+  </form>
+</dialog>
 <dialog id="shift-map" aria-labelledby="shift-map-title">
   <div class="dialog-head"><h2 id="shift-map-title">Night Shift district</h2><button type="button" data-close>Close</button></div>
   <p id="shift-map-location"></p>
   <canvas id="shift-map-canvas" width="560" height="524" aria-label="Map of the playable Engineering Mall to PMU district"></canvas>
-  <p>Gold outline marks the boundary. The dashed line marks the Stewart–PMU lower passage. Walk onto the gold threshold at a signed entrance.</p>
+  <p>Gold outline marks the boundary. The dashed line marks the Stewart–PMU lower passage. Walk onto a gold threshold to enter or exit. Squares mark alternate entrances.</p>
 </dialog>
 <dialog id="shift-work" aria-labelledby="shift-work-title">
   <div class="dialog-head"><h2 id="shift-work-title"></h2><button type="button" data-close>Close</button></div>

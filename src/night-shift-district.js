@@ -7,15 +7,17 @@ export const shiftDistrictOutline=[
   [263,481],[-46,481],[-46,262],[-64,262],
 ];
 export const shiftBuildings=[
-  {id:'mechanical',name:'Mechanical Engineering',outside:[22,47],direction:[1,0],base:[765,116],
+  {id:'mechanical',name:'Mechanical Engineering',outside:[22,47],direction:[1,0],base:[765,116],alternate:{outside:[36,76.7],direction:[0,-1]},
     station:'bench',taskRoom:'Training bench',sideRoom:'Workshop',wall:'#405364',floor:'#a6a49b'},
-  {id:'brown',name:'Brown Family Hall',outside:[209,63],direction:[-.61,-.79],base:[800,116],
+  {id:'brown',name:'Brown Family Hall',outside:[209,63],direction:[-.61,-.79],base:[800,116],alternate:{outside:[178.75,17.9],direction:[-.77,.64]},
     station:'lab-kit',taskRoom:'Lab kit checkout',sideRoom:'Teaching lab',wall:'#515970',floor:'#a2a5a7'},
-  {id:'stewart',name:'Stewart Center',outside:[10.1,395.6],direction:[1,0],base:[835,116],
+  {id:'stewart',name:'Stewart Center',outside:[10.1,395.6],direction:[1,0],base:[835,116],alternate:{outside:[130.8,353.3],direction:[0,1]},
     station:'events',taskRoom:'Event services',sideRoom:'Meeting room',wall:'#6a5150',floor:'#ae9881',tunnel:true},
-  {id:'union',name:'Purdue Memorial Union',outside:[214,470],direction:[0,-1],base:[870,116],
+  {id:'union',name:'Purdue Memorial Union',outside:[214,470],direction:[0,-1],base:[870,116],alternate:{outside:[228.3,450.5],direction:[0,-1]},
     station:'inventory',taskRoom:'Closing inventory',sideRoom:'Union lounge',wall:'#705349',floor:'#b4a28a',tunnel:true},
 ];
+const walcAlternate={outside:[20.65,148.8],direction:[1,0]};
+const walcAlternateExit={label:'Exit to campus · west doors',at:[23.9,148.8],direction:[-1,0],out:walcAlternate};
 export const shiftRoomFloor=-80;
 export const shiftStations=Object.fromEntries(shiftBuildings.map(({station,id,base:[x,z],name})=>
   [station,{at:[id,x-3.6,z-5.2],name}]));
@@ -79,7 +81,7 @@ function markThreshold(group,x,y,z,[dx,dz]){
 }
 
 function buildHall(scene,building){
-  const {id,name,base:[x,z],taskRoom,sideRoom,wall,floor,tunnel}=building;
+  const {id,name,base:[x,z],taskRoom,sideRoom,wall,floor,tunnel,alternate}=building;
   const model=new T.Group();
   model.name='Night Shift · '+name;
   model.position.set(x,shiftRoomFloor,z);
@@ -120,13 +122,21 @@ function buildHall(scene,building){
   model.add(light);
   const portals=[{label:'Exit to campus',at:[x,z+9.7],direction:[0,1],out:building}];
   markThreshold(model,0,0,9.7,[0,1]);
+  const sideExit=new T.Group();
+  sideExit.position.set(8.72,0,7.6);
+  sideExit.rotation.y=-Math.PI/2;
+  model.add(sideExit);
+  doorFace(sideExit,0);
+  label(sideExit,'Alternate exit',0,2.64,.09,2.45);
+  portals.push({label:'Alternate exit to campus',at:[x+7.8,z+7.6],direction:[1,0],out:alternate});
+  markThreshold(model,7.8,0,7.6,[1,0]);
   if(tunnel){
     doorFace(model,-10.64);
     label(model,'Lower passage',-.16,2.67,-10.55,3.25);
     portals.push({label:'Take the lower passage',at:[x,z-9.4],direction:[0,-1],to:'passage',end:id});
     markThreshold(model,0,0,-9.4,[0,-1]);
   }
-  return {id,name,model,floor:shiftRoomFloor,spawn:[x,z+7.2],lookAt:[x,z],portals,
+  return {id,name,model,floor:shiftRoomFloor,alternateSpawn:[x+6.55,z+7.6],alternateLook:[x,z+7.6],spawn:[x,z+7.2],lookAt:[x,z],portals,
     blocked(px,pz){const lx=px-x,lz=pz-z;return Math.abs(lx)>8.55||Math.abs(lz)>10.55||
       collisions.some(([l,t,r,b])=>lx>l-.23&&lx<r+.23&&lz>t-.23&&lz<b+.23);}};
 }
@@ -225,6 +235,10 @@ function drawDistrictMap(canvas,here,position){
     ctx.beginPath();ctx.arc(x,y,3.9,0,Math.PI*2);ctx.fillStyle='#f5d590';ctx.fill();
     ctx.textAlign=left?'right':'left';ctx.fillStyle='#eedfbf';ctx.fillText(name,x+(left?-9:9),y);
   }
+  for(const {outside} of [walcAlternate,...shiftBuildings.map(b=>b.alternate)]){
+    const [x,y]=point(outside);
+    ctx.strokeStyle='#f5d590';ctx.lineWidth=1.25;ctx.strokeRect(x-2.5,y-2.5,5,5);
+  }
   const loc=here?.id==='walc'?[20.75,135]:here?.id==='passage'?
     [T.MathUtils.lerp(stewart[0],union[0],T.MathUtils.clamp((position.z-127)/36,0,1)),
       T.MathUtils.lerp(stewart[1],union[1],T.MathUtils.clamp((position.z-127)/36,0,1))]:
@@ -234,12 +248,19 @@ function drawDistrictMap(canvas,here,position){
   ctx.textAlign='left';ctx.fillStyle='#8debf7';ctx.fillText('○  You',18,25);
 }
 
-export function createShiftDistrict({scene,ground,position,room,cross,canCross,open}){
+export function createShiftDistrict({scene,ground,position,room,cross,canCross,open,walc}){
   const rooms=new Map();
   const barriers=buildBarriers(scene,ground);
   const entrances=new T.Group();entrances.name='Night Shift building entrances';entrances.visible=false;scene.add(entrances);
-  for(const building of shiftBuildings){
-    const [x,z]=building.outside;
+  const exteriorDoors=shiftBuildings.flatMap(building=>[
+    {label:'Enter '+building.name,at:building.outside,direction:building.direction,to:building.id,name:building.name},
+    {label:'Alternate entrance · '+building.name,at:building.alternate.outside,direction:building.alternate.direction,
+      to:building.id,name:building.name,alternate:true},
+  ]);
+  exteriorDoors.push({label:'Alternate entrance · WALC',at:walcAlternate.outside,direction:walcAlternate.direction,
+    to:'walc',name:'WALC',alternate:true});
+  for(const building of exteriorDoors){
+    const [x,z]=building.at;
     const [dx,dz]=building.direction;
     const y=ground(x,z);
     const face=Math.atan2(-dx,-dz);
@@ -265,9 +286,6 @@ export function createShiftDistrict({scene,ground,position,room,cross,canCross,o
     if(!rooms.has(id))rooms.set(id,id==='passage'?buildPassage(scene):buildHall(scene,shiftBuildings.find(b=>b.id===id)));
     return rooms.get(id);
   }
-  const exteriorDoors=shiftBuildings.map(building=>({
-    label:'Enter '+building.name,at:building.outside,direction:building.direction,to:building.id,
-  }));
   function nearest(ports,range){
     let result=null;
     for(const port of ports){
@@ -280,7 +298,7 @@ export function createShiftDistrict({scene,ground,position,room,cross,canCross,o
   }
   function currentDoors(){
     const here=room();
-    if(here?.id==='walc')return [];
+    if(here?.id==='walc')return here.level==='main'?[walcAlternateExit]:[];
     return here?.portals??exteriorDoors;
   }
   function portal(){return nearest(currentDoors(),room()?2.15:4.0);}
@@ -290,7 +308,9 @@ export function createShiftDistrict({scene,ground,position,room,cross,canCross,o
       const {outside:[x,z],direction:[dx,dz]}=target.out;
       return cross(target,null,[x,z],[x-dx*5,z-dz*5]);
     }
+    if(target.to==='walc')return cross(target,walc,[25.1,148.8],[38,148.8]);
     const next=getRoom(target.to);
+    if(target.alternate)return cross(target,next,next.alternateSpawn,next.alternateLook);
     if(target.end){
       const end=next.endpoints[target.end];
       return cross(target,next,end.spawn,end.lookAt);

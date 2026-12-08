@@ -54,7 +54,7 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
   scene.add(root);
   let shell, studyRoom, elevation=0, unstaffed=false;
   const basementCollision=[], shellCollision=[], studyCollision=[], galleryCollision=[];
-  let workstations,couchNpc,couchBlur,administrator;
+  let workstations,couchNpc,couchBlur,incidentReplay,administrator;
   let couchReported=false, couchBlurred=false, couchDismissed=false, couchEncountered=false;
   const couchSpot={x:59.99,z:137.1};
 
@@ -79,7 +79,15 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
     }
     box(.31,ceiling,back-front,right,ceiling/2,(front+back)/2,p.brick);
     box(.31,5.11,11,left,2.55,119.5,p.brick);
-    box(.31,5.11,12.9,left,2.55,143.55,p.brick);
+    if(unstaffed){
+      box(.31,5.11,10.3,left,2.55,142.25,p.brick);
+      box(.31,2.67,2.6,left,3.775,148.7,p.brick);
+      box(.18,2.44,.12,left,1.22,148.8,palette.steel);
+      box(.14,2.25,2.30,left-.02,1.13,148.72,palette.steel);
+      glazing.push(new T.BoxGeometry(.05,1.05,2.05).translate(left+.06,1.67,148.72));
+      box(1.76,.028,2.7,23.92,.014,148.72,'#443e35');
+      box(.10,.035,2.7,24.73,.018,148.72,'#d7ac60');
+    }else box(.31,5.11,12.9,left,2.55,143.55,p.brick);
     box(.31,1.55,14.2,left,4.33,132.09,p.brick);
     buildEntrance(box,glazing);
     const upperWall=ceiling-rise,upperMid=rise+upperWall/2;
@@ -988,6 +996,9 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
     couchNpc?.model.removeFromParent();
     couchNpc?.dispose();
     couchNpc=null;
+    incidentReplay?.model.removeFromParent();
+    incidentReplay?.dispose();
+    incidentReplay=null;
     if(couchBlur){
       couchBlur.removeFromParent();
       couchBlur.material.map.dispose();
@@ -1026,6 +1037,15 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
     return true;
   }
 
+  function poseIncident(actor,time){
+    const pulse=Math.sin(time*8.5);
+    actor.pose(0,false,false,.39,0,time);
+    actor.gesture(-1.02,-.95,-.06,.06);
+    actor.model.position.set(couchSpot.x+.17*pulse,third+.035,couchSpot.z);
+    actor.model.rotation.set(.38+.10*pulse,Math.PI/2,0,'YXZ');
+    return pulse;
+  }
+
   function update(time){
     if(elevation>rise/2)workstations?.update(time);
     if(!couchNpc)return;
@@ -1034,11 +1054,7 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
     model.visible=visible&&!couchBlurred;
     if(couchBlur)couchBlur.visible=visible;
     if(!visible)return;
-    const pulse=Math.sin(time*8.5);
-    couchNpc.pose(0,false,false,.39,0,time);
-    couchNpc.gesture(-1.02,-.95,-.06,.06);
-    model.position.set(couchSpot.x+.17*pulse,third+.035,couchSpot.z);
-    model.rotation.set(.38+.10*pulse,Math.PI/2,0,'YXZ');
+    const pulse=poseIncident(couchNpc,time);
     if(couchBlurred){
       if(!couchBlur)addCouchBlur();
       couchBlur.position.set(model.position.x,third+.88+.045*pulse,couchSpot.z);
@@ -1075,14 +1091,14 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
     setUnstaffed(){unstaffed=true;},
     showIncidentReplay(visible,time){
       if(!unstaffed||!shell||couchReported)return;
-      if(visible&&!couchBlur){addCouchBlur();couchBlur.name='Archived couch incident replay';}
-      if(!couchBlur)return;
-      couchBlur.visible=visible;
-      if(visible){
-        const pulse=Math.sin(time*8.5);
-        couchBlur.position.set(couchSpot.x+.17*pulse,third+.88+.045*pulse,couchSpot.z);
-        couchBlur.material.rotation=.075*pulse;
+      if(visible&&!incidentReplay){
+        incidentReplay=person('#745351','#b18464',6);
+        incidentReplay.model.name='Archived couch incident replay';
+        shell.add(incidentReplay.model);
       }
+      if(!incidentReplay)return;
+      incidentReplay.model.visible=visible;
+      if(visible)poseIncident(incidentReplay,time);
     },
     fileCouchReport,
     stairMotion(x,z,y,dz){
@@ -1121,6 +1137,7 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
         basementStudyStudents:shell&&!unstaffed?basementStudyTables.length*2:0,firstFloorClassrooms:shell?firstFloorRooms.length:0,
         workstations:workstations?.stationCount??0,studyingStudents:workstations?.studentCount??0,
         administratorPresent:Boolean(administrator),couchActorPresent:Boolean(couchNpc),
+        incidentReplayVisible:Boolean(incidentReplay?.model.visible),
         couchNpcX:couchNpc?.model.visible?couchNpc.model.position.x:null,
         couchBlurX:couchBlur?.visible?couchBlur.position.x:null,couchReported};
     },

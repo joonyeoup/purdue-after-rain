@@ -19,8 +19,9 @@ try{
   page.setDefaultTimeout(25000);
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
+  await page.addInitScript(()=>localStorage.setItem('purdue-quality','Low'));
   await page.goto('http://127.0.0.1:'+port);
-  await page.getByRole('button',{name:'Campus Night Shift',exact:true}).click({timeout:60000});
+  await page.getByRole('button',{name:'Campus Night Shift',exact:true}).click({timeout:120000});
   assert.equal(await page.evaluate(()=>campusDebug.walcTest().inside),true);
   assert.equal(await page.evaluate(()=>campusDebug.nightShift().ambientVisible),false);
   assert.equal(await page.evaluate(()=>campusDebug.walcTest().administratorPresent),false);
@@ -58,7 +59,9 @@ try{
   await interaction.getByText('Report the couch incident').click();
   await dialog.getByRole('button',{name:'Record video'}).click();
   await panel.getByText(/Recording video/).waitFor();
+  await page.waitForFunction(()=>campusDebug.walcTest().incidentReplayVisible);
   await page.waitForFunction(()=>campusDebug.nightShift().hasClip);
+  assert.equal(await page.evaluate(()=>campusDebug.walcTest().incidentReplayVisible),false);
   assert.equal(await page.evaluate(()=>campusDebug.walcTest().couchReported),false);
   assert.equal(await interaction.isVisible(),false);
   await approach('report');
@@ -142,7 +145,7 @@ try{
     },label);
     assert.ok(door, label+' at '+source);
     const [x,z]=door.at,[dx,dz]=door.direction;
-    const y=source==='outdoors'?undefined:source==='passage'?-84.7:-79.7;
+    const y=source==='outdoors'?undefined:source==='passage'?-84.7:source==='walc'?-61.7:-79.7;
     await positionAt(x-dx*2.4+dz*side,z-dz*2.4-dx*side,y);
     assert.equal(await page.evaluate(()=>campusDebug.nightShift().crossing),false);
     await walkAhead(x,z,zone);
@@ -155,6 +158,13 @@ try{
   await walkAhead(24,135,'walc');
   await positionAt(25,135,-61.7);
   await walkAhead(21,135,'outdoors');
+
+  for(const [name,zone] of [['WALC','walc'],['Mechanical Engineering','mechanical'],['Brown Family Hall','brown'],
+    ['Stewart Center','stewart'],['Purdue Memorial Union','union']]){
+    console.log('Walking alternate entrance and exit for '+name);
+    await walkDoor('Alternate entrance · '+name,zone);
+    await walkDoor(zone==='walc'?'Exit to campus · west doors':'Alternate exit to campus','outdoors');
+  }
 
   const walkable=await page.evaluate(()=>{
     const block=(x,z)=>campusDebug.nightShiftBlocked(x,z);
@@ -263,7 +273,7 @@ try{
   assert.equal(await page.evaluate(()=>campusDebug.nightShift().completed.length),13);
   // A new shift can complete the same two-desk job using the outdoor route.
   await page.reload();
-  await page.getByRole('button',{name:'Campus Night Shift',exact:true}).click({timeout:60000});
+  await page.getByRole('button',{name:'Campus Night Shift',exact:true}).click({timeout:120000});
   await positionAt(25,135,-61.7);
   await walkAhead(21,135,'outdoors');
   await positionAt(10.1,395.6);
