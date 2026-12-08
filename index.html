@@ -4,7 +4,7 @@
 <link rel="canonical" href="https://purdueafterrain.com/">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Purdue After Rain"><meta property="og:title" content="Purdue After Rain — Playable 3D Purdue Campus"><meta property="og:description" content="Explore Purdue University's West Lafayette campus, State Street, Ross-Ade, and Purdue Airport (KLAF) in 3D — drive the Boilermaker Special, fly planes, skydive, and play online."><meta property="og:url" content="https://purdueafterrain.com/">
 <meta name="twitter:card" content="summary"><meta name="twitter:title" content="Purdue After Rain — Playable 3D Purdue Campus"><meta name="twitter:description" content="Explore Purdue's West Lafayette campus and Purdue Airport (KLAF) in a free playable 3D browser world.">
-<title>Purdue After Rain</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151a20'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='none' stroke='%23cfb991' stroke-width='3'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Georgia,serif' font-weight='700' font-size='40' fill='%23cfb991'%3EP%3C/text%3E%3C/svg%3E"><link rel="stylesheet" href="./src/style.css"><!-- story-dev --><link rel="stylesheet" href="./src/story.css"><!-- /story-dev -->
+<title>Purdue After Rain</title><!-- night-shift-dev --><link rel="stylesheet" href="./src/night-shift.css"><!-- /night-shift-dev --><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151a20'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='none' stroke='%23cfb991' stroke-width='3'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Georgia,serif' font-weight='700' font-size='40' fill='%23cfb991'%3EP%3C/text%3E%3C/svg%3E"><link rel="stylesheet" href="./src/style.css"><!-- story-dev --><link rel="stylesheet" href="./src/story.css"><!-- /story-dev -->
 <style>body{margin:0;background:#151a20;color:#eee} [hidden]{display:none!important}</style>
 <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head>
 <body>
@@ -17,10 +17,26 @@
 <p>Cross campus on foot, swing above State Street, or catch the bus down to the Levee.</p>
 <label class="major-choice" for="title-major">Your major<select id="title-major"></select></label>
 <div class="title-character-row"><button id="title-character" type="button">Customize character <span id="title-character-summary"></span></button></div>
-<div class="play-options"><button id="play" class="primary" disabled>Explore campus</button><button id="play-online" disabled>Play online</button><!-- story-dev --><button id="story-start" disabled>Story Mode</button><!-- /story-dev --></div>
+<div class="play-options"><button id="play" class="primary" disabled>Explore campus</button><button id="play-online" disabled>Play online</button><!-- night-shift-dev --><button id="shift-start" type="button" disabled>Campus Night Shift</button><!-- /night-shift-dev --><!-- story-dev --><button id="story-start" disabled>Story Mode</button><!-- /story-dev --></div>
 <div id="loading" role="status"><progress max="100" value="5"></progress><span>Preparing campus…</span></div>
 </main>
 <section id="hud" hidden aria-label="Campus status">
+<!-- night-shift-dev -->
+<aside id="night-shift" aria-label="Night Shift work orders" hidden>
+  <strong>Campus Night Shift</strong>
+  <p id="shift-summary" role="status"></p>
+  <details><summary>Work orders</summary><ul></ul></details>
+  <button id="shift-interact" type="button" hidden></button>
+  <p id="shift-rec" role="status" hidden>● Recording video…</p>
+</aside>
+<dialog id="shift-work" aria-labelledby="shift-work-title">
+  <div class="dialog-head"><h2 id="shift-work-title"></h2><button type="button" data-close>Close</button></div>
+  <p id="shift-detail"></p>
+  <video controls playsinline hidden aria-label="WALC incident recording"></video>
+  <div id="shift-choices" class="dialog-actions"></div>
+  <p id="shift-feedback" role="status"></p>
+</dialog>
+<!-- /night-shift-dev -->
 <div class="location"><div class="location-meta"><small id="weather"></small><small id="conditions"></small></div><strong id="place">Engineering Mall</strong><span id="hud-player" hidden></span><span id="hud-major" hidden></span><span id="activity"></span><span id="online-status" role="status"></span><span id="squirrel-score" hidden></span><!-- story-dev --><button id="story-hint" type="button" hidden></button><!-- /story-dev --></div>
 <aside id="nav-guide" aria-label="Walking directions" hidden><span id="nav-arrow" aria-hidden="true">↑</span><div><strong id="nav-place"></strong><span id="nav-step"></span></div><button id="nav-stop" aria-label="Stop directions">×</button></aside>
 <canvas id="minimap" width="180" height="180" aria-label="Local map"></canvas>
