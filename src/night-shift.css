@@ -15,3 +15,25 @@
 #shift-feedback{color:var(--gold)}
 #shift-feedback:empty{display:none}
 @media(pointer:coarse){#night-shift{bottom:157px}}
+
+#shift-zone{margin:.3rem 0;color:#e1d3b9;font-size:.82rem}
+#shift-door{margin-top:.6rem}
+body.night-shift #world-tools > :not(#walc-test-door),
+body.night-shift #touch-web,
+body.night-shift #web-hint,
+body.night-shift #chat-button{display:none}
+
+#shift-map{width:min(94vw,610px);pointer-events:auto}
+#shift-map-canvas{display:block;width:auto;height:auto;max-width:100%;max-height:58vh;margin-inline:auto;border:1px solid var(--edge);border-radius:8px}
+#shift-map p{margin:.65rem 0;color:#e1d3b9;font-size:.85rem}
+
+#shift-controls{display:none}
+body.night-shift #controls,
+body.night-shift #landmark-card,
+body.night-shift #squirrel-score{display:none}
+body.night-shift #shift-controls{
+  position:absolute;left:50%;bottom:16px;transform:translateX(-50%);
+  display:flex;justify-content:center;gap:12px;width:max-content;max-width:calc(100% - 24px);
+  padding:8px 13px;border-radius:16px;background:var(--panel-strong);font-size:.75rem;
+}
+@media(pointer:coarse){body.night-shift #shift-controls{display:none}}
