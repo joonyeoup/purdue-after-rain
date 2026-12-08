@@ -1,12 +1,15 @@
 import * as T from 'three';
+import { shiftVents,shiftVentRange } from './night-shift-vents.js';
 
 // Campus coordinates are retained outdoors. Indoor sets use separate elevations
 // and room IDs so the passage cannot be reached by walking through a façade.
 export const shiftDistrictOutline=[
-  [-64,-48],[237,-48],[237,102],[217,102],[217,190],[22,190],
+  [-48,-43],[42,-43],[42,33],[28,37],[28,66],[89,75],[144,49],[154,46],
+  [166,22],[170,8],[189,-7],[210,7],[232,24],[232,74],[152,74],[93,95],[27,94],[27,167],[22,190],
   [22,287],[73,287],[84,294],[102,326],[137,325],
   [137,359],[124,359],[124,339],[92,345],[73,307],[68,302],[22,302],
-  [22,432],[159,432],[159,441],[242,441],[242,479],[-13,479],[-13,190],[-64,190],
+  [22,432],[159,432],[159,441],[242,441],[242,479],[-13,479],[-13,190],[-39,174],[-39,137],
+  [-19,119],[-20,95],[-36,79],[-34,53],[-43,36],
 ];
 export const shiftBuildings=[
   {id:'mechanical',name:'Mechanical Engineering',outside:[22,47],direction:[1,0],base:[765,116],alternate:{outside:[36,76.7],direction:[0,-1]},
@@ -217,6 +220,9 @@ function drawDistrictMap(canvas,here,position){
   ctx.beginPath();
   for(const [i,p] of shiftDistrictOutline.entries())ctx[i?'lineTo':'moveTo'](...point(p));
   ctx.closePath();ctx.fillStyle='#24363d';ctx.fill();ctx.strokeStyle='#d3ad67';ctx.lineWidth=2.8;ctx.stroke();
+  line([[20.75,135],[13.6,120.3],[13.1,79.5],[13,44],[22,47]],'#729295',4);
+  line([[13.1,79.5],[29.1,79.1],[56.3,83.5],[90.1,84],[124.5,68.4],
+    [152,56.6],[159.1,58.1],[188.6,58.2],[209,63]],'#729295',4);
   // Follow the mapped walks and Memorial Mall Drive, with a side approach to Stewart.
   line([[20.75,135],[4.8,176.5],[5,254.9],[.5,291.4],[3.1,339.5],
     [9.7,357],[9.9,395.7],[10.2,413.6],[4.1,428.8],[4.2,453.3],
@@ -256,7 +262,7 @@ function drawDistrictMap(canvas,here,position){
   ctx.textAlign='left';ctx.fillStyle='#8debf7';ctx.fillText('○  You',18,25);
 }
 
-export function createShiftDistrict({scene,ground,position,room,cross,canCross,open,walc}){
+export function createShiftDistrict({scene,ground,position,room,cross,canCross,open,walc,ventAllowed,requestVent}){
   const rooms=new Map();
   const barriers=buildBarriers(scene,ground);
   const entrances=new T.Group();entrances.name='Night Shift building entrances';entrances.visible=false;scene.add(entrances);
@@ -286,6 +292,53 @@ export function createShiftDistrict({scene,ground,position,room,cross,canCross,o
   box(walcGate,'#bd9450',3.7,.25,.22,48,-61.1,124.95);
   for(const x of [46.3,49.7])box(walcGate,'#3d414b',.15,1,.24,x,-61.5,124.95);
   label(walcGate,'Basement closed',48,-60.75,124.82,2);
+  const vents=shiftVents.map(vent=>{
+    const [x,z]=vent.at,y=vent.zone==='main'?-62:shiftRoomFloor;
+    const model=new T.Group();
+    model.name=vent.label+' fictional vent';
+    model.position.set(x,y,z);
+    box(model,'#474a4b',1.32,.047,.95,0,.0235,0);
+    box(model,'#25292c',1.16,.020,.80,0,.056,0);
+    for(let blade=-3;blade<=3;blade++)box(model,'#707477',1.06,.027,.047,0,.069,blade*.10);
+    model.visible=false;
+    scene.add(model);
+    return {...vent,model};
+  });
+  const ventButton=document.querySelector('#shift-vent');
+  const ventDialog=document.querySelector('#shift-vent-dialog');
+  const ventDestinations=document.querySelector('#shift-vent-destinations');
+  function currentVent(){
+    const here=room();
+    const current=here?.id==='walc'?here.level:here?.id;
+    return vents.find(vent=>vent.zone===current);
+  }
+  function nearbyVent(){
+    if(!ventAllowed()||!canCross())return null;
+    const vent=currentVent();
+    return vent&&Math.hypot(position.x-vent.at[0],position.z-vent.at[1])<=shiftVentRange?vent:null;
+  }
+  function openVent(){
+    const from=nearbyVent();
+    if(!from)return;
+    ventDestinations.replaceChildren(...vents.filter(vent=>vent!==from).map(vent=>{
+      const button=document.createElement('button');
+      button.type='button';button.textContent=vent.label;
+      button.onclick=()=>{
+        ventDialog.close();
+        requestVent(vent.zone);
+      };
+      return button;
+    }));
+    open(ventDialog);
+  }
+  function crossVent(destination){
+    const from=nearbyVent(),to=vents.find(vent=>vent.zone===destination);
+    if(!from||!to||from===to)return false;
+    const [x,z]=to.at;
+    const next=to.zone==='main'?walc:getRoom(to.zone);
+    return cross({at:from.at,direction:[0,1]},next,[x,z+.65],[x,z+3.65]);
+  }
+  ventButton.onclick=openVent;
   const door=document.querySelector('#shift-door');
   const zoneLabel=document.querySelector('#shift-zone');
   const districtMap=document.querySelector('#shift-map');
@@ -345,7 +398,7 @@ export function createShiftDistrict({scene,ground,position,room,cross,canCross,o
   door.onclick=()=>useDoor();
   return {
     activate(){barriers.visible=entrances.visible=true;},
-    useDoor,walkThrough,
+    useDoor,walkThrough,openVent,crossVent,
     get mapOpen(){return districtMap.open;},
     showMap(){
       const here=room();
@@ -361,6 +414,9 @@ export function createShiftDistrict({scene,ground,position,room,cross,canCross,o
     update(){
       const here=room();
       for(const item of rooms.values())item.model.visible=item===here;
+      const ventHere=currentVent();
+      for(const vent of vents)vent.model.visible=vent===ventHere;
+      ventButton.hidden=!nearbyVent();
       walcGate.visible=here?.id==='walc'&&here.level==='main';
       const visibleDoor=canCross()?portal():null;
       door.hidden=!visibleDoor;
@@ -369,6 +425,6 @@ export function createShiftDistrict({scene,ground,position,room,cross,canCross,o
       if(zoneLabel.textContent!==text)zoneLabel.textContent=text;
     },
     debug:()=>({zone:room()?.id??'outdoors',boundary:shiftDistrictOutline,buildings:shiftBuildings,
-      doors:currentDoors()}),
+      doors:currentDoors(),vents:vents.map(({zone,label,at})=>({zone,label,at}))}),
   };
 }

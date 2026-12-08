@@ -7,7 +7,7 @@ const gripMat=new T.MeshLambertMaterial({color:'#b07342'});
 const handleGeometry=new T.CylinderGeometry(.028,.034,.61,8);
 const headGeometry=new T.BoxGeometry(.28,.14,.15);
 
-export function createNightShiftMatch({scene,avatar,position,zone,open,clear,blocked,working,launch}){
+export function createNightShiftMatch({scene,avatar,position,zone,open,clear,blocked,working,launch,crossVent}){
   const get=id=>document.getElementById(id);
   const lobby=get('shift-lobby'),chat=get('shift-room-chat');
   const roomCode=get('shift-room-code'),nameInput=get('shift-room-name');
@@ -18,7 +18,7 @@ export function createNightShiftMatch({scene,avatar,position,zone,open,clear,blo
   const meetingPanel=get('shift-meeting'),ballot=get('shift-ballot');
   const chatTitle=get('shift-room-chat-title'),chatClose=get('shift-chat-close');
   const peers=new Map(),swings=new Map();
-  let meeting,meetingPopup,closingMeeting;
+  let meeting,meetingPopup,closingMeeting,returning=false,ventRequest=null;
   let socket,id,room,previousZone,lastPose=0,lastFeedback=0,lastStrike=-Infinity,localHitAt=0;
 
   function send(...packet){
@@ -158,9 +158,22 @@ export function createNightShiftMatch({scene,avatar,position,zone,open,clear,blo
         feedback.textContent='';
         launch(previous==='ended');
       }
+      if(phase!=='playing')ventRequest=null;
       if(phase==='meeting'||!alive)clear();
       if(phase==='ended'&&meeting)verdict(null,false);
       sync();
+    }
+    if(event==='vent')crossVent(args[0]);
+    if(event==='return-to-lobby'){
+      returning=true;
+      clear();
+      for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
+      note(args[0]);
+      setTimeout(()=>{
+        const url=new URL(location.href);
+        url.searchParams.set('night-shift','impostor-win');
+        location.replace(url);
+      },1600);
     }
     if(event==='meeting')presentMeeting(...args);
     if(event==='verdict')verdict(...args);
@@ -215,7 +228,7 @@ export function createNightShiftMatch({scene,avatar,position,zone,open,clear,blo
     connection.addEventListener('open',()=>send(...request));
     connection.addEventListener('message',event=>handle(JSON.parse(event.data)));
     connection.addEventListener('close',()=>{
-      socket=null;room=null;clearPeers();removeSwing(id);sync();
+      socket=null;room=null;ventRequest=null;clearPeers();removeSwing(id);sync();
       resetMeeting();chat.close();log.replaceChildren();
       message.textContent='Disconnected. Create or join a room to reconnect.';
     });
@@ -244,6 +257,7 @@ export function createNightShiftMatch({scene,avatar,position,zone,open,clear,blo
     if(room.phase==='playing'&&time-lastPose>135){
       const heading=avatar.model.rotation.y;
       send('pose',here,position.x,position.y,position.z,Math.atan2(Math.sin(heading),Math.cos(heading)),onTask);
+      if(ventRequest){send('vent',ventRequest);ventRequest=null;}
       lastPose=time;
     }
     if(feedback.textContent&&time-lastFeedback>5000)feedback.textContent='';
@@ -286,7 +300,17 @@ export function createNightShiftMatch({scene,avatar,position,zone,open,clear,blo
     get('shift-room-draft').value='';
   };
   sync();
-  return {update,strike,showChat,get busy(){return room?.phase==='meeting'||lobby.open||chat.open;},
+  const url=new URL(location.href);
+  if(url.searchParams.get('night-shift')==='impostor-win'){
+    url.searchParams.delete('night-shift');
+    history.replaceState(history.state,'',url);
+    open(lobby);
+    message.textContent='Impostor wins. Create or join a room to play again.';
+  }
+  return {update,strike,showChat,
+    requestVent:destination=>{ventRequest=destination;},
+    get canVent(){return room?.phase==='playing'&&room.role==='killer'&&room.alive;},
+    get busy(){return returning||room?.phase==='meeting'||lobby.open||chat.open;},
     get isImpostor(){return room?.role==='killer'&&room.phase!=='lobby';},
     get eliminated(){return Boolean(room&&!room.alive);},
     debug:()=>room?{...room,peers:peers.size}:null};

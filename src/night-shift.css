@@ -93,3 +93,7 @@ body.shift-eliminated :is(#shift-interact,#shift-door,#walc-test-door){display:n
 #shift-ballot{gap:.45rem;flex-wrap:wrap}
 #shift-ballot button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
 body.shift-meeting :is(#shift-interact,#shift-door,#walc-test-door){display:none}
+
+#shift-vent{margin-top:.6rem}
+#shift-vent-dialog{width:min(92vw,420px);pointer-events:auto}
+#shift-vent-destinations{gap:.5rem;flex-wrap:wrap}

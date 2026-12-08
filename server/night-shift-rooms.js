@@ -1,5 +1,6 @@
 import { randomInt,randomUUID } from 'node:crypto';
 import { chatInterval,chatText } from '../src/chat-rules.js';
+import { shiftVents,shiftVentRange } from '../src/night-shift-vents.js';
 
 const roomCap=8,roomMin=3,attackRange=2.4,roundTime=8*60*1000,meetingTime=45_000;
 const zones=new Set(['outdoors','transition','main','upper','third','basement','mechanical','brown','stewart','union','passage']);
@@ -27,6 +28,16 @@ export function attachNightShiftRooms(wss,now=Date.now){
     room.phase='ended';room.winner=winner;room.meeting=null;
     clearTimeout(room.timer);
     roster(room);
+  }
+  function checkParity(room){
+    const living=[...room.members.values()].filter(p=>p.alive);
+    if(living.length>2||!living.some(p=>p.role==='killer'))return false;
+    finish(room,'killer');
+    broadcast(room,['return-to-lobby','Impostor wins · At most two players remained.']);
+    for(const member of room.members.values())member.room=null;
+    room.members.clear();
+    rooms.delete(room.code);
+    return true;
   }
   function resume(room){
     room.phase='playing';
@@ -66,8 +77,7 @@ export function attachNightShiftRooms(wss,now=Date.now){
     broadcast(room,['verdict',ejected?.name??null,ejected?.role==='killer']);
     if(ejected)broadcast(room,['left',ejected.id]);
     if(ejected?.role==='killer')finish(room,'crew');
-    else if(![...room.members.values()].some(p=>p.alive&&p.role==='crew'))finish(room,'killer');
-    else resume(room);
+    else if(!checkParity(room))resume(room);
   }
   function vote(peer,choice){
     const room=peer.room;
@@ -85,7 +95,7 @@ export function attachNightShiftRooms(wss,now=Date.now){
     broadcast(room,['left',peer.id]);
     if(room.phase==='playing'||room.phase==='meeting'){
       if(peer.role==='killer'){finish(room,'crew');return;}
-      if(![...room.members.values()].some(p=>p.role==='crew'&&p.alive)){finish(room,'killer');return;}
+      if(checkParity(room))return;
     }
     roster(room);
     if(room.meeting){
@@ -125,7 +135,7 @@ export function attachNightShiftRooms(wss,now=Date.now){
     if(room.members.size<roomMin){send(peer,['notice','At least three players are needed.']);return;}
     const players=[...room.members.values()],killer=players[randomInt(players.length)];
     for(const player of players){
-      player.role=player===killer?'killer':'crew';player.alive=true;player.lastSwing=-Infinity;player.pose=null;
+      player.role=player===killer?'killer':'crew';player.alive=true;player.lastSwing=-Infinity;player.lastVent=-Infinity;player.pose=null;
     }
     room.winner=null;room.remaining=roundTime;
     resume(room);
@@ -157,8 +167,19 @@ export function attachNightShiftRooms(wss,now=Date.now){
     for(const player of room.members.values()){
       if(player.pose?.zone===from.zone||player===peer||player===target)send(player,['hammer',peer.id,target.id]);
     }
-    if(![...room.members.values()].some(p=>p.role==='crew'&&p.alive))finish(room,'killer');
-    else beginMeeting(room,target);
+    if(!checkParity(room))beginMeeting(room,target);
+  }
+  function useVent(peer,destination,time){
+    const room=peer.room,pose=peer.pose;
+    if(room.phase!=='playing'||peer.role!=='killer'||!peer.alive||!pose||
+      time-peer.poseAt>1200||time-peer.lastVent<1800)return;
+    const origin=shiftVents.find(vent=>vent.zone===pose.zone);
+    if(!origin||origin.zone===destination||!shiftVents.some(vent=>vent.zone===destination))return;
+    if(Math.hypot(pose.x-origin.at[0],pose.z-origin.at[1])>shiftVentRange)return;
+    peer.lastVent=time;
+    peer.pose=null;
+    broadcast(room,['left',peer.id]);
+    send(peer,['vent',destination]);
   }
   function receive(peer,data,binary){
     if(binary)return;
@@ -173,6 +194,7 @@ export function attachNightShiftRooms(wss,now=Date.now){
     if(kind==='leave'){leave(peer);return;}
     if(!peer.room)return;
     if(kind==='start'){start(peer);return;}
+    if(kind==='vent'&&typeof value==='string'){useVent(peer,value,time);return;}
     if(kind==='vote'&&typeof value==='string'){vote(peer,value);return;}
     if(kind==='pose'){pose(peer,packet,time);return;}
     if(kind==='hammer'&&typeof value==='string'){strike(peer,value,time);return;}

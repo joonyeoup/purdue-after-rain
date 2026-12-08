@@ -54,6 +54,7 @@
   <details><summary>Work orders</summary><ul></ul></details>
   <button id="shift-interact" type="button" hidden></button>
   <button id="shift-door" type="button" hidden>Use entrance <kbd>I</kbd></button>
+  <button id="shift-vent" type="button" hidden>Use vent <kbd>V</kbd></button>
   <p id="shift-rec" role="status" hidden>● Recording video…</p>
   <div class="shift-room-tools">
     <button id="shift-room-button" type="button">Private room</button>
@@ -63,6 +64,10 @@
   <p id="shift-match-status" role="status" hidden></p>
   <p id="shift-match-feedback" role="status"></p>
 </aside>
+<dialog id="shift-vent-dialog" aria-labelledby="shift-vent-title">
+  <div class="dialog-head"><h2 id="shift-vent-title">Vent network</h2><button type="button" data-close>Close</button></div>
+  <div id="shift-vent-destinations" class="dialog-actions"></div>
+</dialog>
 <dialog id="shift-room-chat" aria-labelledby="shift-room-chat-title">
   <div class="dialog-head"><h2 id="shift-room-chat-title">Night Shift room chat</h2><button id="shift-chat-close" type="button" data-close>Close</button></div>
   <section id="shift-meeting" hidden aria-label="Vote for the impostor">
@@ -80,7 +85,7 @@
   <div class="dialog-head"><h2 id="shift-map-title">Night Shift district</h2><button type="button" data-close>Close</button></div>
   <p id="shift-map-location"></p>
   <canvas id="shift-map-canvas" width="560" height="524" aria-label="Map of the playable Engineering Mall to PMU district"></canvas>
-  <p>Follow the barricaded walk from WALC to Stewart Center and PMU. The dashed line marks the lower passage. Walk onto a gold threshold to enter or exit. Squares mark alternate entrances.</p>
+  <p>Gold lines mark the barricades. Follow the solid routes between buildings or take the dashed Stewart–PMU lower passage. Walk onto a gold threshold to enter or exit. Squares mark alternate entrances.</p>
 </dialog>
 <dialog id="shift-work" aria-labelledby="shift-work-title">
   <div class="dialog-head"><h2 id="shift-work-title"></h2><button type="button" data-close>Close</button></div>

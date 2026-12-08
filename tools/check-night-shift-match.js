@@ -30,6 +30,7 @@ function remote(name){
     throw Error(name+' did not receive the expected packet');
   };
   player.cursor=()=>packets.length;
+  player.has=predicate=>packets.some(predicate);
   remotes.push(player);
   return player;
 }
@@ -79,6 +80,27 @@ try{
     campusDebug.setPosition(28.5,135,-61.7);
     campusDebug.nightShiftAim(35,135);
   });
+  await page.evaluate(()=>campusDebug.setPosition(34,138,-61.7));
+  if(hostIsImpostor){
+    await expectVisible(page.getByRole('button',{name:'Use vent'}));
+    await page.keyboard.press('KeyV');
+    await page.getByRole('dialog',{name:'Vent network'}).getByRole('button',{name:'Mechanical Engineering'}).click();
+    await page.waitForFunction(()=>campusDebug.nightShift().zone==='mechanical'&&!campusDebug.nightShift().crossing);
+    await page.waitForTimeout(1900);
+    await page.keyboard.press('KeyV');
+    await page.getByRole('dialog',{name:'Vent network'}).getByRole('button',{name:'WALC',exact:true}).click();
+    await page.waitForFunction(()=>campusDebug.nightShift().zone==='walc'&&!campusDebug.nightShift().crossing);
+  }else{
+    await page.keyboard.press('KeyV');
+    assert.equal(await page.getByRole('dialog',{name:'Vent network'}).isVisible(),false);
+    victim.send('pose','main',34,-61.7,138,0);
+    victim.send('vent','mechanical');
+    killer.send('pose','main',34,-61.7,138,0);
+    killer.send('vent','mechanical');
+    await killer.wait(packet=>packet[0]==='vent'&&packet[1]==='mechanical');
+    assert.equal(victim.has(packet=>packet[0]==='vent'),false);
+  }
+  console.log('Impostor vent access verified · '+(hostIsImpostor?'browser transit':'server transit and crew denial'));
   const positions=new Map(guests.map(guest=>[guest,34]));
   if(killer)positions.set(killer,32);
   positions.set(victim,36);
@@ -142,6 +164,38 @@ try{
   }finally{
     clearInterval(poseTimer);
   }
+  await page.locator('#shift-room-chat').getByRole('button',{name:'Close',exact:true}).click();
+  const departed=guests.pop();
+  departed.send('leave');
+  await page.waitForFunction(()=>campusDebug.nightShift().match.count===3);
+  await page.getByRole('button',{name:'Private room',exact:true}).click();
+  const restartCursors=guests.map(guest=>guest.cursor());
+  await lobby.getByRole('button',{name:'Start round'}).click();
+  await page.waitForFunction(()=>campusDebug.nightShift().match?.phase==='playing');
+  await Promise.all(guests.map((guest,i)=>guest.wait(packet=>packet[0]==='room'&&packet[2]==='playing',restartCursors[i])));
+  const lastKiller=guests.find(guest=>guest.state[5]==='killer');
+  const lastVictim=guests.find(guest=>guest!==lastKiller);
+  const resetCounts=guests.map(guest=>guest.cursor());
+  await page.evaluate(()=>{
+    campusDebug.setPosition(28.5,135,-61.7);
+    campusDebug.nightShiftAim(35,135);
+  });
+  const lastPose=setInterval(()=>{
+    lastVictim.send('pose','main',30,-61.7,135,0);
+    lastKiller?.send('pose','main',31.5,-61.7,135,0);
+  },150);
+  try{
+    await page.waitForFunction(()=>campusDebug.nightShift().match.peers>=1);
+    if(lastKiller)lastKiller.send('hammer',lastVictim.id);
+    else await page.getByRole('button',{name:'Swing hammer'}).click();
+    await Promise.all(guests.map((guest,i)=>guest.wait(packet=>packet[0]==='return-to-lobby',resetCounts[i])));
+    await expectVisible(lobby.getByText('Impostor wins. Create or join a room to play again.'));
+    await expectVisible(lobby.getByRole('button',{name:'Create room'}));
+    assert.equal(await page.evaluate(()=>campusDebug.nightShift().active),false);
+    assert.equal(await page.getByRole('dialog',{name:'Elimination meeting'}).isVisible(),false);
+  }finally{
+    clearInterval(lastPose);
+  }
   assert.deepEqual(errors,[]);
   if(videoDir){
     await page.waitForTimeout(1300);
@@ -149,7 +203,7 @@ try{
     await context.close();
     await recording.saveAs(videoDir+'/night-shift-beta-full.webm');
   }
-  console.log('Pre-spawn lobby, room code, range check, elimination meeting, text chat, private ballot and crew victory passed');
+  console.log('Pre-spawn lobby, room code, range check, elimination meeting, text chat, private ballot, crew victory, parity win and lobby return passed');
 }finally{
   for(const {socket} of remotes)socket.terminate();
   server.kill();

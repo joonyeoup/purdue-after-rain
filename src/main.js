@@ -1824,6 +1824,7 @@ async function boot(){
       if(!event.repeat&&event.code==='KeyT'){shiftMatch.showChat();return;}
       if(shiftMatch.eliminated)return;
       if(!event.repeat&&event.code==='KeyX'){shiftMatch.strike();return;}
+      if(!event.repeat&&event.code==='KeyV'){shiftDistrict.openVent();return;}
       if(!event.repeat&&event.code==='KeyI'){
         if(!shiftDistrict.useDoor()&&(indoorRoom===walc||nearDoor(walc)))useWalcDoor();
       }else if(!event.repeat&&event.code==='KeyE')nightShift.interact();
@@ -2944,6 +2945,8 @@ async function boot(){
       main:'First floor',upper:'Second floor',third:'Third floor',basement:'Basement',
     })[walc.level],level:walc.level}:indoorRoom;
     shiftDistrict=createShiftDistrict({scene,ground:world.ground,position,room:shiftRoom,open,walc,
+      ventAllowed:()=>shiftMatch?.canVent,
+      requestVent:destination=>shiftMatch.requestVent(destination),
       canCross:()=>playing&&grounded&&!doorCrossing&&!nightShift?.busy&&!shiftMatch?.eliminated&&!shiftMatch?.busy&&!document.querySelector('dialog[open]'),
       cross(port,room,[x,z],[lookX,lookZ]){
         const [dx,dz]=port.direction;
@@ -2971,6 +2974,7 @@ async function boot(){
     const shiftZone=()=>doorCrossing?'transition':indoorRoom===walc?walc.level:indoorRoom?.id??'outdoors';
     shiftMatch=createNightShiftMatch({scene,avatar,position,zone:shiftZone,open,clear,blocked,
       working:()=>nightShift.busy,
+      crossVent:destination=>shiftDistrict.crossVent(destination),
       launch(restart){
         if(!nightShift.active)nightShift.start();
         else if(restart){

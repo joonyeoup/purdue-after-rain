@@ -179,7 +179,7 @@ try{
       }
     }
     return {
-      wall:[[-66,20],[241,20],[268,400],[214,486],[-24,255],[42,241],[71,375],[203,380],[247,459]].every(([x,z])=>block(x,z)),
+      wall:[[-66,20],[241,20],[268,400],[214,486],[-24,255],[42,241],[71,375],[203,380],[247,459],[57,125],[111,48],[157,109]].every(([x,z])=>block(x,z)),
       buildings:campusDebug.nightShift().buildings.flatMap(({name,outside,alternate})=>[outside,alternate.outside].map(([x,z])=>({
         name,door:[x,z],doorUnblocked:!block(x,z),
         nearRoute:queue.some(([px,pz])=>{
