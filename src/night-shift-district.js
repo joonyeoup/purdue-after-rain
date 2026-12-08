@@ -3,8 +3,10 @@ import * as T from 'three';
 // Campus coordinates are retained outdoors. Indoor sets use separate elevations
 // and room IDs so the passage cannot be reached by walking through a façade.
 export const shiftDistrictOutline=[
-  [-64,-48],[237,-48],[237,102],[217,102],[217,260],[263,260],
-  [263,481],[-46,481],[-46,262],[-64,262],
+  [-64,-48],[237,-48],[237,102],[217,102],[217,190],[22,190],
+  [22,287],[73,287],[84,294],[102,326],[137,325],
+  [137,359],[124,359],[124,339],[92,345],[73,307],[68,302],[22,302],
+  [22,432],[159,432],[159,441],[242,441],[242,479],[-13,479],[-13,190],[-64,190],
 ];
 export const shiftBuildings=[
   {id:'mechanical',name:'Mechanical Engineering',outside:[22,47],direction:[1,0],base:[765,116],alternate:{outside:[36,76.7],direction:[0,-1]},
@@ -215,7 +217,13 @@ function drawDistrictMap(canvas,here,position){
   ctx.beginPath();
   for(const [i,p] of shiftDistrictOutline.entries())ctx[i?'lineTo':'moveTo'](...point(p));
   ctx.closePath();ctx.fillStyle='#24363d';ctx.fill();ctx.strokeStyle='#d3ad67';ctx.lineWidth=2.8;ctx.stroke();
-  line([[4,10],[3,134],[4,303],[10.1,395.6],[35,452],[214,470]],'#476368',7);
+  // Follow the mapped walks and Memorial Mall Drive, with a side approach to Stewart.
+  line([[20.75,135],[4.8,176.5],[5,254.9],[.5,291.4],[3.1,339.5],
+    [9.7,357],[9.9,395.7],[10.2,413.6],[4.1,428.8],[4.2,453.3],
+    [25,460],[169.7,460.7],[218,460.6],[214,470]],'#729295',4);
+  line([[.5,291.4],[14.2,295.4],[66.3,294.3],[77,298.5],[87.7,322.7],
+    [95.3,337.8],[109.5,332.3],[130.4,332],[130.8,353.3]],'#729295',4);
+  line([[218,460.6],[228.3,460.6],[228.3,450.5]],'#729295',4);
   const stewart=shiftBuildings.find(b=>b.id==='stewart').outside;
   const union=shiftBuildings.find(b=>b.id==='union').outside;
   line([stewart,union],'#79d9cc',3,[8,6]);
