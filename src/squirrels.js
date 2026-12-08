@@ -110,5 +110,5 @@ export function campusSquirrels(scene,world){
     spot.collected=true;found++;
     return true;
   }
-  return {update,nearby,collect,spots,get found(){return found;}};
+  return {update,nearby,collect,spots,get visible(){return models[0].count;},get found(){return found;}};
 }

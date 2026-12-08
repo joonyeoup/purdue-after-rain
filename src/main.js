@@ -371,7 +371,10 @@ async function boot(){
   const fires=campusFires(scene,world);
   const paintable=scene.children.slice();
   const squirrels=campusSquirrels(scene,world);
-  const deliveries=deliveryRobots(scene,world);
+  // The development match uses the same campus scenery with a separate ambient actor layer.
+  const ambient=import.meta.env?.PROD?scene:new T.Group();
+  if(ambient!==scene){ambient.name='Campus ambient actors';scene.add(ambient);}
+  const deliveries=deliveryRobots(ambient,world);
   const phi=buildPhiInterior(scene,finishMaterial);
   const walc=buildWalcInteriorTest(scene,finishMaterial);
   const store=buildAmpmInterior(scene,finishMaterial);
@@ -379,11 +382,11 @@ async function boot(){
   const fountainRun=createFountainRun(scene,world);
   const pondInteract=createPondInteract(world,fountainRun);
   const lionInteract=createLionFountainInteract(scene,world);
-  const neighborhood=neighborhoodScenes(scene,world,finishMaterial);
-  const tacoTruck=createTacoTruck(scene,world,meal=>{
+  const neighborhood=neighborhoodScenes(ambient,world,finishMaterial);
+  const tacoTruck=createTacoTruck(ambient,world,meal=>{
     worldNotice('You picked up '+meal.toLowerCase()+' from the Taco Truck.');
   });
-  const fraternity=fraternityGreeters(scene,world);
+  const fraternity=fraternityGreeters(ambient,world);
   const lazyWoodStreetFootball=lazy.register({name:'woodStreetFootball',x:395,z:760,radius:420,paintableGroup:false,build:s=>buildWoodStreetFootball(s,world)});
   const woodStreetFootball={
     update:(...a)=>lazyWoodStreetFootball.update(...a),
@@ -404,20 +407,20 @@ async function boot(){
   }
 
   const sky=atmosphere(scene,renderer,materials.tier), updatePrecipitation=precipitation(scene);
-  const aircraft=buildAircraft(scene,world);
-  const flyable=buildFlyableAircraft(scene,world);
+  const aircraft=buildAircraft(ambient,world);
+  const flyable=buildFlyableAircraft(ambient,world);
   const parachute=buildParachute(scene,world);
   let flightCockpitPov=false, flightLookYaw=0, flightLookPitch=0;
   const scooter=scooterModel();scooter.visible=false;scene.add(scooter);
   let playerProfile=loadProfile();
   const avatar=customPerson(playerProfile);
   scene.add(avatar.model);
-  const pedestrians=students(scene,world,poi), transit=campusBuses(scene,world,poi);
-  const traffic=buildTraffic(scene,world), vehicles=streetLife(scene,world,traffic);
-  const special=buildBoilermakerSpecial(scene,world,traffic);
-  const fireDept=buildFireDepartment(scene,world);
-  const bigDrum=buildWorldsLargestDrum(scene,world);
-  const morphDudes=buildMorphDudes(scene,world);
+  const pedestrians=students(ambient,world,poi), transit=campusBuses(ambient,world,poi);
+  const traffic=buildTraffic(scene,world), vehicles=streetLife(ambient,world,traffic);
+  const special=buildBoilermakerSpecial(ambient,world,traffic);
+  const fireDept=buildFireDepartment(ambient,world);
+  const bigDrum=buildWorldsLargestDrum(ambient,world);
+  const morphDudes=buildMorphDudes(ambient,world);
   const guide=navigation(world);
   const shops=corridorShops(world,poi).filter(shop=>shop.name!=='The Pint');
   shops.push({name:'Red Wok',x:399.4,z:603.8,type:'restaurant',shop:true,buildingId:1040689750,address:'128 Pierce St.'});
@@ -453,7 +456,7 @@ async function boot(){
   const phiStairs=$('#phi-stairs'), phiDoor=$('#phi-door'), phiEntry=$('#phi-entry'), phiForm=$('#phi-entry-form');
   const walcDoor=$('#walc-test-door'), walcFade=$('#walc-crossing');
   const walcCouchActions=$('#walc-couch-actions');
-  let walcCrossing=null;
+  let doorCrossing=null,nightShift=null,shiftDistrict=null,shiftMatch=null;
   const fraternityDialog=$('#fraternity-challenge'), fraternityForm=$('#fraternity-answers');
   let challenger=null;
   const storeDoor=$('#ampm-door'), checkoutButton=$('#ampm-checkout'), shopDialog=$('#ampm-shop');
@@ -772,6 +775,7 @@ async function boot(){
     $('#stick i').style.transform='';
   }
   function closeConversations(){
+    if(!import.meta.env?.PROD)shiftDistrict?.closeMap();
     story?.close();
     if(chatDialog.open)chatDialog.close();
     if(studentDialog.open)studentDialog.close();
@@ -826,7 +830,8 @@ async function boot(){
     return null;
   }
   function travel(p){
-    finishWalcCrossing();
+    if(!import.meta.env?.PROD&&nightShift?.active&&document.body.classList.contains('night-shift')){worldNotice('Walk to each building during Night Shift.');return;}
+    finishDoorCrossing();
     setIndoors(null);
     neighborhood.ampm.resetChase();policeChase=false;
     health=100;lastHeat=-Infinity;
@@ -861,6 +866,7 @@ async function boot(){
   }
   $('#nav-stop').addEventListener('click',()=>{fountainRun.clearGuideOwnership();guide.clear();nextHud=0;});
   function blocked(x,z,y){
+    if(!import.meta.env?.PROD&&nightShift?.active&&shiftDistrict?.blocked(x,z,y,indoorRoom===walc?{id:'walc'}:indoorRoom))return true;
     if(indoorRoom)return indoorRoom.blocked(x,z,y);
     if(tacoTruck.blocks(x,z,y))return true;
     const b=world.buildingAt(x,z,y+1.58);
@@ -954,6 +960,7 @@ async function boot(){
   });
   photoButton.addEventListener('click',()=>{if(playing&&!isCaught()&&ampmArrest===null)photoMode.toggle(yaw);});
   function enterSpecialDrive(summon=false){
+    if(!import.meta.env?.PROD&&nightShift?.active)return false;
     if(!playing||indoors||isCaught()||ampmArrest!==null||policeChase)return false;
     if(flyable.flying()){flyable.exitFlight();flightCockpitPov=false;flightLookYaw=0;flightLookPitch=0;camera.up.set(0,1,0);}
     dismount();parachute.cancel();parachute.silence();pondInteract.reset();lionInteract.reset();slayterSled()?.reset();bus=null;anchor=null;resetEmotes();
@@ -992,6 +999,7 @@ async function boot(){
   }
   $('#settings-summon-special').addEventListener('click',()=>{settings.close();if(!playing)start();enterSpecialDrive(true);});
   function enterFlyable(index=0,opts={}){
+    if(!import.meta.env?.PROD&&nightShift?.active)return false;
     if(!playing||isCaught()||ampmArrest!==null||policeChase)return false;
     if(indoors)setIndoors(null);
     if(special.driving())exitSpecialDrive();
@@ -1307,30 +1315,39 @@ async function boot(){
     if(enter){pete.reset(true);sound.silence();special.silence();fireDept.silence();flyable.silence();parachute.cancel();parachute.silence();bigDrum.silence();morphDudes.silence();campusMusic.silence();fountainRun.silenceAudio();}
   }
   phiDoor.addEventListener('click',useDoor);
-  function finishWalcCrossing(){
-    if(!walcCrossing)return;
-    walcCrossing=null;
+  function finishDoorCrossing(){
+    if(!doorCrossing)return;
+    doorCrossing=null;
     walcFade.hidden=true;
     walcFade.style.opacity='0';
     nextHud=0;
   }
-  function useWalcDoor(){
-    const enter=indoorRoom!==walc;
-    const atDoor=nearDoor(walc);
-    if(!playing||walcCrossing||(enter&&!atDoor))return false;
+  function beginDoorCrossing({approach,heading,land,depart}){
+    if(doorCrossing)return false;
     if(reducedMotion){
-      crossDoor(walc,enter);
+      land();
       return true;
     }
-    walcCrossing={enter,atDoor,time:0,fromX:position.x,fromZ:position.z,passed:false};
+    doorCrossing={approach,land,depart,time:0,from:[position.x,position.z],arrival:null};
     walcFade.hidden=false;
     walcDoor.hidden=true;
     clear();resetEmotes();velocity.set(0,0,0);
-    if(atDoor){
-      yaw=enter?Math.PI/2:-Math.PI/2;pitch=-.02;
-      avatar.model.rotation.y=yaw;
+    if(approach){
+      yaw=heading;pitch=-.02;
+      avatar.model.rotation.y=Math.PI-yaw;
     }
     return true;
+  }
+  function useWalcDoor(){
+    const enter=indoorRoom!==walc;
+    const atDoor=nearDoor(walc);
+    if(!playing||((enter||!import.meta.env?.PROD&&nightShift?.active)&&!atDoor))return false;
+    return beginDoorCrossing({
+      approach:atDoor?[enter?walc.exterior[0]+.38:23.31,walc.exterior[1]]:null,
+      heading:enter?Math.PI/2:-Math.PI/2,
+      land:()=>crossDoor(walc,enter),
+      depart:[enter?.79:-.88,0],
+    });
   }
   function walkThroughWalc(nextX,nextZ){
     const leaving=indoorRoom===walc;
@@ -1343,39 +1360,35 @@ async function boot(){
       nextX>=threshold&&nextX>position.x;
     return crossing&&nearDoor(walc)&&useWalcDoor();
   }
-  function animateWalcCrossing(dt){
-    const crossing=walcCrossing;
+  function animateDoorCrossing(dt){
+    const crossing=doorCrossing;
     if(!crossing)return;
-    const {enter,atDoor,fromX,fromZ}=crossing;
     const t=Math.min(1,crossing.time+=dt/.82);
+    const opacity=T.MathUtils.smoothstep(1-Math.abs(t-.5)*2,.13,.92);
+    walcFade.style.opacity=String(opacity);
     let oldX=position.x,oldZ=position.z;
     if(t<.5){
-      if(!atDoor){
-        walcFade.style.opacity=String(T.MathUtils.smoothstep(t*2,.13,.92));
-        return;
-      }
-      position.x=T.MathUtils.lerp(fromX,enter?walc.exterior[0]+.38:23.31,t*2);
-      position.z=T.MathUtils.lerp(fromZ,walc.exterior[1],t*2);
+      if(!crossing.approach)return;
+      position.x=T.MathUtils.lerp(crossing.from[0],crossing.approach[0],t*2);
+      position.z=T.MathUtils.lerp(crossing.from[1],crossing.approach[1],t*2);
     }else{
-      if(!crossing.passed){
-        crossDoor(walc,enter);
-        crossing.passed=true;
-        oldX=position.x;oldZ=position.z;
+      if(!crossing.arrival){
+        crossing.land();
+        crossing.arrival=[position.x,position.z];
+        [oldX,oldZ]=crossing.arrival;
       }
-      const startX=enter?walc.spawn[0]:walc.exterior[0];
-      position.x=startX+(enter?.79:-.88)*(2*t-1);
-      position.z=walc.exterior[1];
+      position.x=crossing.arrival[0]+crossing.depart[0]*(2*t-1);
+      position.z=crossing.arrival[1]+crossing.depart[1]*(2*t-1);
     }
-    position.y=(indoors?walc.floor:world.ground(position.x,position.z))+.30;
+    position.y=(indoors?indoorRoom.floor:world.ground(position.x,position.z))+.30;
     walking+=Math.hypot(position.x-oldX,position.z-oldZ);
-    avatar.model.rotation.y=yaw;
+    avatar.model.rotation.y=Math.PI-yaw;
     avatar.pose(walking,t<1,false,0,0,runtime);
-    walcFade.style.opacity=String(T.MathUtils.smoothstep(1-Math.abs(t-.5)*2,.13,.92));
-    if(t===1)finishWalcCrossing();
+    if(t===1)finishDoorCrossing();
   }
   walcDoor.addEventListener('click',useWalcDoor);
   function respondToWalcCouchNpc(report){
-    if(indoorRoom!==walc||walcCrossing||!walc.respondToCouchNpc(position,report))return;
+    if(indoorRoom!==walc||doorCrossing||!walc.respondToCouchNpc(position,report))return;
     walcCouchActions.hidden=true;
     if(report)worldNotice('Reported to WALC staff.');
   }
@@ -1488,7 +1501,12 @@ async function boot(){
     syncPhiMusic();
   });
   $('#settings-button').addEventListener('click',()=>open(settings));
-  $('#map-button').addEventListener('click',()=>open(dialogMap));
+  function openCampusMap(){
+    if(!import.meta.env?.PROD&&nightShift?.active){
+      if(!doorCrossing&&!nightShift.busy&&!shiftMatch?.busy)shiftDistrict.showMap();
+    }else open(dialogMap);
+  }
+  $('#map-button').addEventListener('click',openCampusMap);
   infoKioskButton.addEventListener('click',()=>open(dialogMap));
   function togglePondSit(){
     if(!playing||indoors||bus||anchor||isCaught()||ampmArrest!==null||special.driving())return false;
@@ -1569,6 +1587,7 @@ async function boot(){
     online.setEnabled(true);
   });
   function canSpeakNearby(){
+    if(!import.meta.env?.PROD&&nightShift?.active)return false;
     return playing&&!indoors&&!paintDialog.open&&!story?.modal&&grounded&&!riding&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&!slayterSled()?.active()&&
       !dialogMap.open&&!settings.open&&!chatDialog.open&&!studentDialog.open&&!canAcceptAmpmOffer();
   }
@@ -1850,8 +1869,26 @@ async function boot(){
   document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas)clear();});
   addEventListener('keydown',event=>{
     if(story?.modal||dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||phiEntry.open||fraternityDialog.open||imDialog.open||shopDialog.open||characterDialog.open||passportDialog.open||dieDialog.open||photoMode.active||isCaught()||ampmArrest!==null)return;
-    if(event.code==='KeyM'){event.preventDefault();open(dialogMap);return;}
+    if(event.code==='KeyM'){event.preventDefault();openCampusMap();return;}
+    if(!import.meta.env?.PROD&&shiftDistrict?.mapOpen)return;
     if(!playing)return;
+    if(!import.meta.env?.PROD&&nightShift?.active){
+      if(doorCrossing||nightShift.busy||shiftMatch?.busy)return;
+      if(!event.repeat&&event.code==='KeyT'){shiftMatch.showChat();return;}
+      if(shiftMatch.eliminated)return;
+      if(!event.repeat&&event.code==='KeyX'){shiftMatch.strike();return;}
+      if(!event.repeat&&event.code==='KeyV'){shiftDistrict.openVent();return;}
+      if(!event.repeat&&event.code==='KeyR'){shiftMatch.report();return;}
+      if(!event.repeat&&event.code==='KeyI'){
+        if(!shiftDistrict.useDoor()&&(indoorRoom===walc||nearDoor(walc)))useWalcDoor();
+      }else if(!event.repeat&&event.code==='KeyE')nightShift.interact();
+      else if(!event.repeat&&event.code==='KeyF')toggleFirstPerson();
+      else if(!event.repeat&&event.code==='KeyK')meetSquirrel();
+      if(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code)){
+        event.preventDefault();pressed.add(event.code);
+      }
+      return;
+    }
     if(event.code==='KeyO'&&!event.repeat){event.preventDefault();photoMode.toggle(yaw);return;}
     if(event.code==='KeyL'&&story?.active&&!event.repeat){event.preventDefault();story.show();return;}
     if(event.code==='KeyT'&&!story?.active&&!event.repeat){event.preventDefault();open(chatDialog);return;}
@@ -1971,6 +2008,7 @@ async function boot(){
     return transit.buses.find(b=>b.wait>0&&Math.hypot(b.x-position.x,b.z-position.z)<15);
   }
   function ride(){
+    if(!import.meta.env?.PROD&&nightShift?.active)return false;
     if(indoors||isCaught()||ampmArrest!==null||policeChase||flyable.flying()||special.driving()||parachute.active())return;
     if(bus){
       if(bus.wait<=0)return;
@@ -1991,6 +2029,7 @@ async function boot(){
     nextHud=0;
   }
   function toggleScooter(){
+    if(!import.meta.env?.PROD&&nightShift?.active)return false;
     if(!playing||indoors||isCaught()||ampmArrest!==null||policeChase||bus||flyable.flying()||special.driving()||parachute.active())return;
     if(pondInteract.active())pondInteract.standUp(position,velocity);
     if(riding){dismount();return;}
@@ -2251,11 +2290,12 @@ async function boot(){
       const still=slayterSled().update(dt,position,velocity,avatar,{steer:strafe,bail:wantBail},worldNotice);
       if(still){sprinting=false;grounded=true;return;}
     }
-    const webHeld=!indoors&&!policeChase&&(touchWebHeld||pressed.has('KeyQ'));
+    const walkingShift=!import.meta.env?.PROD&&nightShift?.active;
+    const webHeld=!walkingShift&&!indoors&&!policeChase&&(touchWebHeld||pressed.has('KeyQ'));
     if(!webHeld)anchor=null;
     if(runtime>=nextAnchor){
       nextAnchor=runtime+.13;
-      face=indoors||policeChase?null:anchor||findAnchor();
+      face=walkingShift||indoors||policeChase?null:anchor||findAnchor();
       $('#reticle').classList.toggle('ready',!!face);
     }
     if(webHeld&&!anchor&&face){
@@ -2269,14 +2309,14 @@ async function boot(){
     }
     sprinting=!crouching&&(pressed.has('ShiftLeft')||pressed.has('ShiftRight')||Math.hypot(stick.x,stick.z)>=.94);
     if(dancing&&(Math.abs(forward)>.05||Math.abs(strafe)>.05||anchor||indoors))setDancing(false);
-    const speed=(crouching?1.8:sprinting?11.5:4.2)*(grounded&&!indoors&&fountainRun.inWaterAt(position.x,position.z)?.90:1);
+    const speed=(crouching?1.8:sprinting?(walkingShift&&!indoors?13.5:11.5):(walkingShift&&!indoors?8.2:4.2))*(grounded&&!indoors&&fountainRun.inWaterAt(position.x,position.z)?.90:1);
     const limit=Math.max(1,Math.hypot(forward,strafe));
     aim.set((look.x*forward-look.z*strafe)/limit,0,(look.z*forward+look.x*strafe)/limit);
     if(grounded&&!anchor){
       velocity.x=T.MathUtils.lerp(velocity.x,aim.x*speed,Math.min(1,dt*11));
       velocity.z=T.MathUtils.lerp(velocity.z,aim.z*speed,Math.min(1,dt*11));
     }else velocity.addScaledVector(aim,dt*(anchor?13:4));
-    if(jump&&grounded){resetEmotes();velocity.y=6.2;}
+    if(jump&&grounded&&!walkingShift){resetEmotes();velocity.y=6.2;}
     jump=false;
     velocity.y-=dt*14.5;
     if(anchor){
@@ -2292,9 +2332,10 @@ async function boot(){
     const [x,z]=clampPlayable(position.x+velocity.x*dt,position.z+velocity.z*dt);
     const y=position.y+velocity.y*dt;
     if(walkThroughWalc(x,z))return;
-    const previousZ=position.z;
+    const previousX=position.x,previousZ=position.z;
     if(!blocked(x,position.z,Math.max(y,position.y)))position.x=x;else velocity.x*=.05;
     if(!blocked(position.x,z,Math.max(y,position.y)))position.z=z;else velocity.z*=.05;
+    if(walkingShift&&shiftDistrict.walkThrough(previousX,previousZ,position.x,position.z))return;
     if(!indoors){fountainRun.resolveCollision(position,velocity);lionInteract.resolveCollision(position,velocity);}
     const building=world.buildingAt(position.x,position.z);
     const roof=building&&position.y>=building.top-.14?building.top+.02:-Infinity;
@@ -2595,9 +2636,9 @@ async function boot(){
     if(phiStair)phiStairs.firstElementChild.textContent=phiStair.title;
     phiDoor.hidden=!nearDoor();
     phiDoor.firstChild.textContent=indoors?'Leave Phi Delta Theta ':'Enter Phi Delta Theta ';
-    walcDoor.hidden=Boolean(walcCrossing)||(indoorRoom!==walc&&!nearDoor(walc));
+    walcDoor.hidden=Boolean(doorCrossing)||((indoorRoom!==walc||!import.meta.env?.PROD&&nightShift?.active)&&!nearDoor(walc));
     walcDoor.firstElementChild.textContent=indoors?'Leave WALC':'Enter WALC';
-    walcCouchActions.hidden=indoorRoom!==walc||Boolean(walcCrossing)||!walc.nearCouchNpc(position);
+    walcCouchActions.hidden=indoorRoom!==walc||Boolean(doorCrossing)||!import.meta.env?.PROD&&nightShift?.active||!walc.nearCouchNpc(position);
     storeDoor.hidden=!nearDoor(store);
     storeDoor.firstChild.textContent=indoors?'Leave AM:PM ':'Enter AM:PM ';
     checkoutButton.hidden=!canCheckout();
@@ -2694,8 +2735,9 @@ async function boot(){
     const sledText=slayterSled()?.statusText()||'';
     const pondText=pondInteract.statusText();
     const lionText=lionInteract.statusText();
-    const fountainText=fountainRun.statusText();
-    if(fountainRun.debugState?.().bestSeconds)passport.earn('fountain-run');
+    const inNightShift=!import.meta.env?.PROD&&nightShift?.active;
+    const fountainText=inNightShift?'':fountainRun.statusText();
+    if(!inNightShift&&fountainRun.debugState?.().bestSeconds)passport.earn('fountain-run');
     const spPose=special.driving()?special.cabPose():null;
     const flyText=flyable.flying()?flyable.hudText(touch):parachute.active()?parachute.hudText(touch):'';
     const morphText=dancing?(morphDudes.canDanceWith(position)?'🕺 Dancing with Morph Suit Dudes · Move or press Y to stop':'🕺 Dancing · Move or press Y to stop'):'';
@@ -2752,7 +2794,7 @@ async function boot(){
     nextHud=0;
   }
   function updatePlayer(dt){
-    if(!playing||walcCrossing||story?.modal||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
+    if(!playing||doorCrossing||!import.meta.env?.PROD&&(nightShift?.busy||shiftDistrict?.mapOpen||shiftMatch?.busy||shiftMatch?.eliminated)||story?.modal||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
     if(ampmArrest!==null){
       const elapsed=runtime-ampmArrest;
       avatar.pose(0,false);
@@ -2763,8 +2805,8 @@ async function boot(){
     }
     if(!isCaught()){
       physics(dt);
-      if(walcCrossing)return;
-      if(!indoors&&!bus&&!story?.active&&!policeChase&&ampmArrest===null&&pete.phase==='quiet'&&isUnderBellTower(world.bellTower,position.x,position.y,position.z)){
+      if(doorCrossing)return;
+      if(!indoors&&!bus&&!story?.active&&(import.meta.env?.PROD||!nightShift?.active)&&!policeChase&&ampmArrest===null&&pete.phase==='quiet'&&isUnderBellTower(world.bellTower,position.x,position.y,position.z)){
         triggerBellTowerCurse();
         return;
       }
@@ -2783,7 +2825,7 @@ async function boot(){
     snowHit=Math.max(0,snowHit-dt);
     avatar.model.rotation.z=(reducedMotion?0:Math.sin(snowHit*14)*snowHit*.19)+(riding?scooterLean*.75:0);
     projectiles.update(dt);
-    if((chaseSetting.checked||bellTowerCurse)&&!indoors){
+    if((chaseSetting.checked||bellTowerCurse)&&!indoors&&(import.meta.env?.PROD||!nightShift?.active)){
       pete.update(dt,position,yaw,!!bus);
       if(bellTowerCurse&&pete.phase==='quiet')bellTowerCurse=false;
     }
@@ -2791,7 +2833,7 @@ async function boot(){
   let drawLecture,makeLectureRoom;
   function render(dt){
     if(contextLost)return;
-    animateWalcCrossing(dt);
+    animateDoorCrossing(dt);
     if(imDialog.open){
       if(online.enabled)online.update(dt,position,avatar.model.rotation.y,0,0,legacyCoatIndex(playerProfile),0);
       imSports.frame();
@@ -2809,16 +2851,19 @@ async function boot(){
       return;
     }
     runtime+=dt;climate();passport.step(dt);
+    const quietCampus=!import.meta.env?.PROD&&nightShift?.active;
     if(indoorRoom===phi)phi.update(runtime);
     if(indoorRoom===walc)walc.update(runtime);
     const tier=materials.tier.value, evening=world.evening.value;
     if((import.meta.env?.PROD||!reviewView)&&!dialogMap.open&&!settings.open&&!characterDialog.open){
-      transit.update(dt,evening);pedestrians.update(dt,clock,position,talking,tier,weather);vehicles.update(dt,runtime,position,evening,tier);special.update(dt,runtime,position,yaw,evening,tier,indoors,soundSetting.checked);fireDept.update(dt,runtime,clock,camera,position,yaw,evening,tier,indoors,soundSetting.checked);bigDrum.update(dt,runtime,clock,position,yaw,tier,indoors,soundSetting.checked);morphDudes.update(dt,runtime,clock,camera,position,yaw,tier,indoors,soundSetting.checked,dancing,weather);campusMusic.update(dt,clock,position,yaw,indoors,weather,soundSetting.checked);
+      if(!quietCampus){
+        transit.update(dt,evening);pedestrians.update(dt,clock,position,talking,tier,weather);vehicles.update(dt,runtime,position,evening,tier);special.update(dt,runtime,position,yaw,evening,tier,indoors,soundSetting.checked);fireDept.update(dt,runtime,clock,camera,position,yaw,evening,tier,indoors,soundSetting.checked);bigDrum.update(dt,runtime,clock,position,yaw,tier,indoors,soundSetting.checked);morphDudes.update(dt,runtime,clock,camera,position,yaw,tier,indoors,soundSetting.checked,dancing,weather);campusMusic.update(dt,clock,position,yaw,indoors,weather,soundSetting.checked);
+      }
       if(!studentDialog.open&&!fraternityDialog.open)updatePlayer(dt);
     }
     if(playing)online.update(dt,position,avatar.model.rotation.y,
       Math.min(38,Math.hypot(velocity.x,velocity.z)),bus?2:riding?1:0,legacyCoatIndex(playerProfile),(crouching?crouchFlag:0)|currentGesture());
-    challengeFraternity(fraternity.update(position,runtime,playing&&!indoors));
+    if(!quietCampus)challengeFraternity(fraternity.update(position,runtime,playing&&!indoors));
     if(impact>0){
       impact=Math.max(0,impact-dt*3.6);
       peteImpact.style.opacity=impact*(reducedMotion?.24:.66);
@@ -2835,10 +2880,15 @@ async function boot(){
       if(health===0){travel(spawn);worldNotice('You passed out and returned to Engineering Mall.');}
     }else if(runtime-lastHeat>3)health=Math.min(100,health+dt*14);
     squirrels.update(runtime,position,playing&&!story?.active&&!indoors,reducedMotion);
-    fountainRun.update(dt,runtime,position,velocity,grounded,{playing,indoors,bus:Boolean(bus),storyActive:Boolean(story?.active),soundEnabled:soundSetting.checked,worldNotice,guide});
-    deliveries.update(dt,position,playing&&!indoors);
-    tacoTruck.update(clock,position,playing&&!indoors&&!riding&&!bus&&!anchor&&!isCaught()&&!policeChase);
-    traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);lionInteract.updateEffects(dt);view(dt);neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest,dt,yaw,canUseFootball(),worldNotice,weather);woodStreetFootball.update(dt,runtime,camera.position,position,yaw,canUseFootball(),worldNotice);
+    if(!quietCampus){
+      fountainRun.update(dt,runtime,position,velocity,grounded,{playing,indoors,bus:Boolean(bus),storyActive:Boolean(story?.active),soundEnabled:soundSetting.checked,worldNotice,guide});
+      deliveries.update(dt,position,playing&&!indoors);
+      tacoTruck.update(clock,position,playing&&!indoors&&!riding&&!bus&&!anchor&&!isCaught()&&!policeChase);
+    }
+    traffic.update(runtime,evening);updateMall(dt);updateSinningerPond(dt);updateMonuments(dt);lionInteract.updateEffects(dt);view(dt);
+    if(!quietCampus){
+      neighborhood.update(clock,runtime,camera.position,position,ampmArrest===null?null:runtime-ampmArrest,dt,yaw,canUseFootball(),worldNotice,weather);woodStreetFootball.update(dt,runtime,camera.position,position,yaw,canUseFootball(),worldNotice);
+    }
     if(playing&&woodStreetFootball.dieStatus(position).active)syncDieHud();
     if(playing&&neighborhood.sports.status(position).active)syncSportsHud();
     lazy.updateProximity(camera.position.x,camera.position.z,{maxBuilds:touch?1:2});
@@ -2865,7 +2915,23 @@ async function boot(){
     aircraft.update(dt,runtime,camera.position,evening,weather,tier,indoors);
     flyable.update(dt,runtime,camera.position,evening,weather,tier,indoors,soundSetting.checked);
     parachute.update(dt,runtime,camera.position,weather,soundSetting.checked);
+    const filming=!import.meta.env?.PROD&&nightShift?.recording&&indoorRoom===walc;
+    if(quietCampus&&indoorRoom===walc)walc.updateShiftIncident(runtime);
+    if(!import.meta.env?.PROD&&nightShift?.active){
+      if(filming){
+        const [x,z]=nightShift.recordingTarget;
+        camera.position.set(position.x,position.y+1.5,position.z);
+        camera.lookAt(x,walc.floor+.86,z);
+      }
+      shiftDistrict.update();
+      nightShift.update(dt);
+      shiftMatch.update(dt);
+    }
+    const avatarVisible=avatar.model.visible;
+    const hideAvatar=filming||!import.meta.env?.PROD&&shiftMatch?.eliminated;
+    if(hideAvatar)avatar.model.visible=false;
     renderer.render(scene,camera);
+    if(hideAvatar)avatar.model.visible=avatarVisible;
     if(playing&&runtime>nextHud){nextHud=runtime+.16;hud();}
   }
   function loop(now){
@@ -2952,6 +3018,76 @@ async function boot(){
   status.textContent='Preparing chase visuals…';
   await pete.prepareRender(renderer,camera);
   render(0);
+  if(!import.meta.env?.PROD){
+    const [{createNightShift},{createShiftDistrict},{createNightShiftMatch}]=await Promise.all([
+      import('./night-shift.js'),import('./night-shift-district.js'),import('./night-shift-match.js'),
+    ]);
+    const shiftRoom=()=>indoorRoom===walc?{id:'walc',name:'WALC · '+({
+      main:'First floor',upper:'Second floor',third:'Third floor',basement:'Basement',
+    })[walc.level],level:walc.level}:indoorRoom;
+    shiftDistrict=createShiftDistrict({scene,ground:world.ground,position,room:shiftRoom,open,walc,
+      ventAllowed:()=>shiftMatch?.canVent,
+      requestVent:destination=>shiftMatch.requestVent(destination),
+      canCross:()=>playing&&grounded&&!doorCrossing&&!nightShift?.busy&&!shiftMatch?.eliminated&&!shiftMatch?.busy&&!document.querySelector('dialog[open]'),
+      cross(port,room,[x,z],[lookX,lookZ]){
+        const [dx,dz]=port.direction;
+        const angle=Math.atan2(lookX-x,z-lookZ);
+        return beginDoorCrossing({
+          approach:[port.at[0]+dx*.38,port.at[1]+dz*.38],
+          heading:Math.atan2(dx,-dz),
+          depart:[Math.sin(angle)*.80,-Math.cos(angle)*.80],
+          land(){
+            closeConversations();clear();resetEmotes();guide.clear();
+            velocity.set(0,0,0);
+            const old=indoorRoom;
+            if(old?.id&&old.model)old.model.visible=false;
+            setIndoors(room);
+            if(room?.model)room.model.visible=true;
+            position.set(x,(room?room.floor:world.ground(x,z))+.30,z);
+            yaw=angle;pitch=-.02;
+            avatar.model.rotation.y=Math.PI-yaw;
+            grounded=true;snapCamera=true;nextHud=0;lastCullX=Infinity;
+            focus=room?.name??'Night Shift district';
+          },
+        });
+      },
+    });
+    const shiftZone=()=>doorCrossing?'transition':indoorRoom===walc?walc.level:indoorRoom?.id??'outdoors';
+    shiftMatch=createNightShiftMatch({scene,avatar,position,zone:shiftZone,open,clear,blocked,
+      working:()=>nightShift.busy,
+      crossVent:destination=>shiftDistrict.crossVent(destination),
+      launch(restart){
+        if(!nightShift.active)nightShift.start();
+        else if(restart){
+          if(indoorRoom?.model)indoorRoom.model.visible=false;
+          finishDoorCrossing();
+          nightShift.resetIncident();
+          walc.resetShiftIncident();
+          crossDoor(walc,true);
+        }
+      },
+    });
+    nightShift=createNightShift({scene,canvas,position,headingForCart:()=>avatar.model.rotation.y,zone:shiftZone,open,coverMode:()=>shiftMatch.isImpostor,
+      onStart(){
+        start(false);
+        document.body.classList.add('night-shift');
+        clockPreview=21;nextClimate=-1;syncTimeUI();
+        onlineSetting.checked=false;onlineSetting.disabled=true;online.setEnabled(false);
+        ambient.visible=false;
+        for(const entry of [lazyWoodStreetFootball,lazyChaunceyPatios,lazyGumballAlley,lazySlayterHill]){
+          entry.holder.visible=false;
+        }
+        walc.setUnstaffed();
+        shiftDistrict.activate();
+        crossDoor(walc,true);
+      },
+      prepareRecording(){
+        clear();velocity.set(0,0,0);
+      },
+      submitReport:()=>walc.fileCouchReport(),
+    });
+    $('#shift-beta').disabled=false;
+  }
   progress.value=100;status.textContent='Campus ready';play.disabled=false;playOnline.disabled=false;clearTimeout(timeout);
   if(import.meta.env?.STORY!==false)$('#story-start').disabled=false;
   canvas.addEventListener('webglcontextlost',event=>{
@@ -3109,6 +3245,11 @@ async function boot(){
       snapPhoto:()=>photoMode.snap(),
       phiFloor:()=>indoorRoom===phi?phi.level:null,
       modelPhiDeparted:neighborhood.modelPhi.departed,
+      startNightShift:()=>nightShift.start(),
+      nightShift:()=>nightShift?{...nightShift.debug(),...shiftDistrict.debug(),
+        crossing:Boolean(doorCrossing),match:shiftMatch.debug(),ambientVisible:ambient.visible,squirrelsVisible:squirrels.visible}:null,
+      nightShiftBlocked:(x,z,y)=>blocked(x,z,y??world.ground(x,z)+.30),
+      nightShiftAim(x,z){yaw=Math.atan2(x-position.x,position.z-z);pitch=0;snapCamera=true;},
       walcTest:()=>({inside:indoorRoom===walc,level:walc.level,...walc.stats()}),
       fraternityGreeters:()=>fraternity.greeters.map(({name,x,y,z})=>({name,x,y,z})),
       firstPerson:()=>firstPerson,
