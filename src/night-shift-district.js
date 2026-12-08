@@ -293,13 +293,14 @@ export function createShiftDistrict({scene,ground,position,room,cross,canCross,o
   for(const x of [46.3,49.7])box(walcGate,'#3d414b',.15,1,.24,x,-61.5,124.95);
   label(walcGate,'Basement closed',48,-60.75,124.82,2);
   const vents=shiftVents.map(vent=>{
-    const [x,z]=vent.at,y=vent.zone==='main'?-62:shiftRoomFloor;
+    const [x,z]=vent.at,[dx,dz]=vent.inward,y=vent.zone==='main'?-62:shiftRoomFloor;
     const model=new T.Group();
     model.name=vent.label+' fictional vent';
     model.position.set(x,y,z);
-    box(model,'#474a4b',1.32,.047,.95,0,.0235,0);
-    box(model,'#25292c',1.16,.020,.80,0,.056,0);
-    for(let blade=-3;blade<=3;blade++)box(model,'#707477',1.06,.027,.047,0,.069,blade*.10);
+    model.rotation.y=Math.atan2(dx,dz);
+    box(model,'#454749',1.28,.030,.76,0,.015,0);
+    box(model,'#25282b',1.13,.012,.63,0,.036,0);
+    for(let blade=-3;blade<=3;blade++)box(model,'#565a5d',1.04,.013,.038,0,.048,blade*.078);
     model.visible=false;
     scene.add(model);
     return {...vent,model};
@@ -334,9 +335,10 @@ export function createShiftDistrict({scene,ground,position,room,cross,canCross,o
   function crossVent(destination){
     const from=nearbyVent(),to=vents.find(vent=>vent.zone===destination);
     if(!from||!to||from===to)return false;
-    const [x,z]=to.at;
+    const [x,z]=to.at,[dx,dz]=to.inward;
     const next=to.zone==='main'?walc:getRoom(to.zone);
-    return cross({at:from.at,direction:[0,1]},next,[x,z+.65],[x,z+3.65]);
+    return cross({at:from.at,direction:from.inward.map(value=>-value)},next,
+      [x+dx*.65,z+dz*.65],[x+dx*3.65,z+dz*3.65]);
   }
   ventButton.onclick=openVent;
   const door=document.querySelector('#shift-door');

@@ -3,6 +3,7 @@ import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {chromium} from 'playwright';
 import WebSocket from 'ws';
+import { shiftVents,shiftVentRange } from '../src/night-shift-vents.js';
 
 const port=Number(process.env.CHECK_PORT)||5276;
 const server=spawn(process.execPath,['tools/serve.js'],{env:{...process.env,PORT:String(port)}});
@@ -81,21 +82,30 @@ try{
     campusDebug.nightShiftAim(35,135);
   });
   await page.evaluate(()=>campusDebug.setPosition(34,138,-61.7));
+  assert.equal(await page.getByRole('button',{name:'Use vent'}).isVisible(),false);
+  const [walcX,walcZ]=shiftVents[0].at;
+  await page.evaluate(([x,z])=>campusDebug.setPosition(x,z,-61.7),[walcX,walcZ]);
   if(hostIsImpostor){
-    await expectVisible(page.getByRole('button',{name:'Use vent'}));
-    await page.keyboard.press('KeyV');
-    await page.getByRole('dialog',{name:'Vent network'}).getByRole('button',{name:'Mechanical Engineering'}).click();
-    await page.waitForFunction(()=>campusDebug.nightShift().zone==='mechanical'&&!campusDebug.nightShift().crossing);
-    await page.waitForTimeout(1900);
-    await page.keyboard.press('KeyV');
-    await page.getByRole('dialog',{name:'Vent network'}).getByRole('button',{name:'WALC',exact:true}).click();
-    await page.waitForFunction(()=>campusDebug.nightShift().zone==='walc'&&!campusDebug.nightShift().crossing);
+    for(const {zone,label,at:[vx,vz],inward:[dx,dz]} of [...shiftVents.slice(1),shiftVents[0]]){
+      await expectVisible(page.getByRole('button',{name:'Use vent'}));
+      await page.keyboard.press('KeyV');
+      await page.getByRole('dialog',{name:'Vent network'}).getByRole('button',{name:label,exact:true}).click();
+      await page.waitForFunction(zone=>campusDebug.nightShift().zone===zone&&!campusDebug.nightShift().crossing,zone==='main'?'walc':zone);
+      const exit=await page.evaluate(()=>{
+        const [x,y,z]=campusDebug.position();
+        return {x,z,blocked:campusDebug.nightShiftBlocked(x,z,y)};
+      });
+      assert.equal(exit.blocked,false,label+' vent exit must be walkable');
+      assert.ok(Math.hypot(exit.x-vx,exit.z-vz)<shiftVentRange,label+' exit stays near the grate');
+      assert.ok((exit.x-vx)*dx+(exit.z-vz)*dz>1,label+' exit faces into the room');
+      await page.waitForTimeout(1100);
+    }
   }else{
     await page.keyboard.press('KeyV');
     assert.equal(await page.getByRole('dialog',{name:'Vent network'}).isVisible(),false);
-    victim.send('pose','main',34,-61.7,138,0);
+    victim.send('pose','main',walcX,-61.7,walcZ,0);
     victim.send('vent','mechanical');
-    killer.send('pose','main',34,-61.7,138,0);
+    killer.send('pose','main',walcX,-61.7,walcZ,0);
     killer.send('vent','mechanical');
     await killer.wait(packet=>packet[0]==='vent'&&packet[1]==='mechanical');
     assert.equal(victim.has(packet=>packet[0]==='vent'),false);
