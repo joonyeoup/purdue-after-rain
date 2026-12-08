@@ -78,16 +78,19 @@ export function buildWalcInteriorTest(scene,exteriorMaterial){
       for(const y of [rise,third])box(right-left,.40,.49,(left+right)/2,y,z,p.concrete);
     }
     box(.31,ceiling,back-front,right,ceiling/2,(front+back)/2,p.brick);
-    box(.31,5.11,11,left,2.55,119.5,p.brick);
     if(unstaffed){
-      box(.31,5.11,10.3,left,2.55,142.25,p.brick);
-      box(.31,2.67,2.6,left,3.775,148.7,p.brick);
-      box(.18,2.44,.12,left,1.22,148.8,palette.steel);
-      box(.14,2.25,2.30,left-.02,1.13,148.72,palette.steel);
-      glazing.push(new T.BoxGeometry(.05,1.05,2.05).translate(left+.06,1.67,148.72));
-      box(1.76,.028,2.7,23.92,.014,148.72,'#443e35');
-      box(.10,.035,2.7,24.73,.018,148.72,'#d7ac60');
-    }else box(.31,5.11,12.9,left,2.55,143.55,p.brick);
+      const sideDoorZ=120.3,halfWidth=1.3,doorTop=2.44;
+      for(const [from,to] of [[114,sideDoorZ-halfWidth],[sideDoorZ+halfWidth,125]]){
+        box(.31,5.11,to-from,left,2.55,(from+to)/2,p.brick);
+      }
+      box(.31,5.11-doorTop,2*halfWidth,left,(5.11+doorTop)/2,sideDoorZ,p.brick);
+      box(.18,doorTop,.12,left,doorTop/2,sideDoorZ,palette.steel);
+      box(.14,2.25,2.30,left-.02,1.13,sideDoorZ,palette.steel);
+      glazing.push(new T.BoxGeometry(.05,1.05,2.05).translate(left+.06,1.67,sideDoorZ));
+      box(1.76,.028,2.7,23.92,.014,sideDoorZ,'#443e35');
+      box(.10,.035,2.7,24.73,.018,sideDoorZ,'#d7ac60');
+    }else box(.31,5.11,11,left,2.55,119.5,p.brick);
+    box(.31,5.11,12.9,left,2.55,143.55,p.brick);
     box(.31,1.55,14.2,left,4.33,132.09,p.brick);
     buildEntrance(box,glazing);
     const upperWall=ceiling-rise,upperMid=rise+upperWall/2;
