@@ -1,5 +1,4 @@
-import { randomInt,randomUUID } from 'node:crypto';
-import { chatInterval,chatText } from '../src/chat-rules.js';
+import { chatInterval,chatText,roomPayloadLimit } from '../src/chat-rules.js';
 import { shiftVents,shiftVentRange } from '../src/night-shift-vents.js';
 import { nightShiftMinPlayers,nightShiftMaxPlayers } from '../src/night-shift-room-rules.js';
 
@@ -10,10 +9,17 @@ function cleanName(name){
   return typeof name==='string'?name.replace(/[^\p{L}\p{N} _-]/gu,'').trim().slice(0,22):'';
 }
 
-export function attachNightShiftRooms(wss,now=Date.now){
+function randomInt(max){
+  const sample=new Uint32Array(1),limit=2**32-(2**32%max);
+  do{crypto.getRandomValues(sample);}while(sample[0]>=limit);
+  return sample[0]%max;
+}
+
+export function createNightShiftRooms(now=Date.now){
   const rooms=new Map(), clients=new Set();
   function send(peer,packet){
-    if(peer.socket.readyState===1&&peer.socket.bufferedAmount<16000)peer.socket.send(JSON.stringify(packet));
+    if(peer.socket.readyState!==1||(peer.socket.bufferedAmount??0)>=16000)return;
+    try{peer.socket.send(JSON.stringify(packet));}catch{peer.socket.close(1011,'Connection lost');}
   }
   function broadcast(room,packet){
     for(const peer of room.members.values())send(peer,packet);
@@ -45,7 +51,7 @@ export function attachNightShiftRooms(wss,now=Date.now){
     room.phase='playing';
     room.deadline=now()+room.remaining;
     room.timer=setTimeout(()=>finish(room,'crew'),room.remaining);
-    room.timer.unref();
+    room.timer.unref?.();
     roster(room);
   }
   function sendBody(peer,body){
@@ -70,7 +76,7 @@ export function attachNightShiftRooms(wss,now=Date.now){
     clearBodies(room);
     room.meeting={victim:target.name,reporter:reporter.name,deadline:now()+meetingTime,votes:new Map()};
     room.timer=setTimeout(()=>resolveMeeting(room),meetingTime);
-    room.timer.unref();
+    room.timer.unref?.();
     roster(room);
     updateMeeting(room);
   }
@@ -206,13 +212,13 @@ export function attachNightShiftRooms(wss,now=Date.now){
     broadcast(room,['left',peer.id]);
     send(peer,['vent',destination]);
   }
-  function receive(peer,data,binary){
-    if(binary)return;
+  function receive(peer,data){
+    if(typeof data!=='string'||data.length>roomPayloadLimit)return;
     const time=now();
     if(time-peer.windowAt>=1000){peer.windowAt=time;peer.messages=0;}
     if(++peer.messages>24){peer.socket.close(1008,'Rate limit');return;}
     let packet;
-    try{packet=JSON.parse(data.toString());}catch{return;}
+    try{packet=JSON.parse(data);}catch{return;}
     if(!Array.isArray(packet))return;
     const [kind,value,name]=packet;
     if(kind==='create'||kind==='join'){join(peer,kind==='create'?'create':value,name);return;}
@@ -233,13 +239,14 @@ export function attachNightShiftRooms(wss,now=Date.now){
       }
     }
   }
-  wss.on('connection',socket=>{
-    socket.on('error',()=>socket.terminate());
+  function connect(socket){
+    socket.addEventListener('error',()=>socket.close(1011,'Connection lost'));
     if(clients.size>=64){socket.close(1013,'Test server full');return;}
-    const peer={socket,id:randomUUID(),room:null,pose:null,poseAt:0,windowAt:0,messages:0,chatAt:-Infinity,color:randomInt(6)};
+    const peer={socket,id:crypto.randomUUID(),room:null,pose:null,poseAt:0,windowAt:0,messages:0,chatAt:-Infinity,color:randomInt(6)};
     clients.add(peer);
     send(peer,['hello',peer.id]);
-    socket.on('message',(data,binary)=>receive(peer,data,binary));
-    socket.on('close',()=>{leave(peer);clients.delete(peer);});
-  });
+    socket.addEventListener('message',event=>receive(peer,event.data));
+    socket.addEventListener('close',()=>{leave(peer);clients.delete(peer);});
+  }
+  return {connect};
 }

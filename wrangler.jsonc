@@ -7,7 +7,8 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "run_worker_first": [
-      "/room"
+      "/room",
+      "/night-shift-room"
     ]
   },
   "durable_objects": {
@@ -15,6 +16,11 @@
       {
         "name": "ROOM",
         "class_name": "CampusRoom",
+        "script_name": "rapid-shape-820d"
+      },
+      {
+        "name": "NIGHT_SHIFT_ROOM",
+        "class_name": "NightShiftRoom",
         "script_name": "rapid-shape-820d"
       }
     ]

@@ -1,14 +1,14 @@
-import { attachNightShiftRooms } from './night-shift-rooms.js';
+import { createNightShiftRooms } from './night-shift-rooms.js';
 import { roomEffects } from './world-effects.js';
 import { imMatches } from './im-matches.js';
 import { roomPayloadLimit } from '../src/chat-rules.js';
 import { WebSocketServer } from 'ws';
 import { acceptsRoom, openRoom, roomLimit, roomMessage, roomPlayer } from './room.js';
 
-export function attachRoom(server, now = Date.now, allowNightShift=false) {
+export function attachRoom(server, now = Date.now) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: roomPayloadLimit });
-  const shift=allowNightShift?new WebSocketServer({noServer:true,maxPayload:roomPayloadLimit}):null;
-  if(shift)attachNightShiftRooms(shift,now);
+  const shift=new WebSocketServer({noServer:true,maxPayload:roomPayloadLimit});
+  shift.on('connection',createNightShiftRooms(now).connect);
   const peers = new Map();
   const effects=roomEffects();
   const sports=imMatches((id,packet)=>{

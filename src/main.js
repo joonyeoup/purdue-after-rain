@@ -775,7 +775,7 @@ async function boot(){
     $('#stick i').style.transform='';
   }
   function closeConversations(){
-    if(!import.meta.env?.PROD)shiftDistrict?.closeMap();
+    shiftDistrict?.closeMap();
     story?.close();
     if(chatDialog.open)chatDialog.close();
     if(studentDialog.open)studentDialog.close();
@@ -830,7 +830,7 @@ async function boot(){
     return null;
   }
   function travel(p){
-    if(!import.meta.env?.PROD&&nightShift?.active&&document.body.classList.contains('night-shift')){worldNotice('Walk to each building during Night Shift.');return;}
+    if(nightShift?.active&&document.body.classList.contains('night-shift')){worldNotice('Walk to each building during Night Shift.');return;}
     finishDoorCrossing();
     setIndoors(null);
     neighborhood.ampm.resetChase();policeChase=false;
@@ -866,7 +866,7 @@ async function boot(){
   }
   $('#nav-stop').addEventListener('click',()=>{fountainRun.clearGuideOwnership();guide.clear();nextHud=0;});
   function blocked(x,z,y){
-    if(!import.meta.env?.PROD&&nightShift?.active&&shiftDistrict?.blocked(x,z,y,indoorRoom===walc?{id:'walc'}:indoorRoom))return true;
+    if(nightShift?.active&&shiftDistrict?.blocked(x,z,y,indoorRoom===walc?{id:'walc'}:indoorRoom))return true;
     if(indoorRoom)return indoorRoom.blocked(x,z,y);
     if(tacoTruck.blocks(x,z,y))return true;
     const b=world.buildingAt(x,z,y+1.58);
@@ -960,7 +960,7 @@ async function boot(){
   });
   photoButton.addEventListener('click',()=>{if(playing&&!isCaught()&&ampmArrest===null)photoMode.toggle(yaw);});
   function enterSpecialDrive(summon=false){
-    if(!import.meta.env?.PROD&&nightShift?.active)return false;
+    if(nightShift?.active)return false;
     if(!playing||indoors||isCaught()||ampmArrest!==null||policeChase)return false;
     if(flyable.flying()){flyable.exitFlight();flightCockpitPov=false;flightLookYaw=0;flightLookPitch=0;camera.up.set(0,1,0);}
     dismount();parachute.cancel();parachute.silence();pondInteract.reset();lionInteract.reset();slayterSled()?.reset();bus=null;anchor=null;resetEmotes();
@@ -999,7 +999,7 @@ async function boot(){
   }
   $('#settings-summon-special').addEventListener('click',()=>{settings.close();if(!playing)start();enterSpecialDrive(true);});
   function enterFlyable(index=0,opts={}){
-    if(!import.meta.env?.PROD&&nightShift?.active)return false;
+    if(nightShift?.active)return false;
     if(!playing||isCaught()||ampmArrest!==null||policeChase)return false;
     if(indoors)setIndoors(null);
     if(special.driving())exitSpecialDrive();
@@ -1341,7 +1341,7 @@ async function boot(){
   function useWalcDoor(){
     const enter=indoorRoom!==walc;
     const atDoor=nearDoor(walc);
-    if(!playing||((enter||!import.meta.env?.PROD&&nightShift?.active)&&!atDoor))return false;
+    if(!playing||((enter||nightShift?.active)&&!atDoor))return false;
     return beginDoorCrossing({
       approach:atDoor?[enter?walc.exterior[0]+.38:23.31,walc.exterior[1]]:null,
       heading:enter?Math.PI/2:-Math.PI/2,
@@ -1502,7 +1502,7 @@ async function boot(){
   });
   $('#settings-button').addEventListener('click',()=>open(settings));
   function openCampusMap(){
-    if(!import.meta.env?.PROD&&nightShift?.active){
+    if(nightShift?.active){
       if(!doorCrossing&&!nightShift.busy&&!shiftMatch?.busy)shiftDistrict.showMap();
     }else open(dialogMap);
   }
@@ -1587,7 +1587,7 @@ async function boot(){
     online.setEnabled(true);
   });
   function canSpeakNearby(){
-    if(!import.meta.env?.PROD&&nightShift?.active)return false;
+    if(nightShift?.active)return false;
     return playing&&!indoors&&!paintDialog.open&&!story?.modal&&grounded&&!riding&&!bus&&!anchor&&!isCaught()&&ampmArrest===null&&!slayterSled()?.active()&&
       !dialogMap.open&&!settings.open&&!chatDialog.open&&!studentDialog.open&&!canAcceptAmpmOffer();
   }
@@ -1870,9 +1870,9 @@ async function boot(){
   addEventListener('keydown',event=>{
     if(story?.modal||dialogMap.open||settings.open||chatDialog.open||studentDialog.open||paintDialog.open||phiEntry.open||fraternityDialog.open||imDialog.open||shopDialog.open||characterDialog.open||passportDialog.open||dieDialog.open||photoMode.active||isCaught()||ampmArrest!==null)return;
     if(event.code==='KeyM'){event.preventDefault();openCampusMap();return;}
-    if(!import.meta.env?.PROD&&shiftDistrict?.mapOpen)return;
+    if(shiftDistrict?.mapOpen)return;
     if(!playing)return;
-    if(!import.meta.env?.PROD&&nightShift?.active){
+    if(nightShift?.active){
       if(doorCrossing||nightShift.busy||shiftMatch?.busy)return;
       if(!event.repeat&&event.code==='KeyT'){shiftMatch.showChat();return;}
       if(shiftMatch.eliminated)return;
@@ -2008,7 +2008,7 @@ async function boot(){
     return transit.buses.find(b=>b.wait>0&&Math.hypot(b.x-position.x,b.z-position.z)<15);
   }
   function ride(){
-    if(!import.meta.env?.PROD&&nightShift?.active)return false;
+    if(nightShift?.active)return false;
     if(indoors||isCaught()||ampmArrest!==null||policeChase||flyable.flying()||special.driving()||parachute.active())return;
     if(bus){
       if(bus.wait<=0)return;
@@ -2029,7 +2029,7 @@ async function boot(){
     nextHud=0;
   }
   function toggleScooter(){
-    if(!import.meta.env?.PROD&&nightShift?.active)return false;
+    if(nightShift?.active)return false;
     if(!playing||indoors||isCaught()||ampmArrest!==null||policeChase||bus||flyable.flying()||special.driving()||parachute.active())return;
     if(pondInteract.active())pondInteract.standUp(position,velocity);
     if(riding){dismount();return;}
@@ -2290,7 +2290,7 @@ async function boot(){
       const still=slayterSled().update(dt,position,velocity,avatar,{steer:strafe,bail:wantBail},worldNotice);
       if(still){sprinting=false;grounded=true;return;}
     }
-    const walkingShift=!import.meta.env?.PROD&&nightShift?.active;
+    const walkingShift=nightShift?.active;
     const webHeld=!walkingShift&&!indoors&&!policeChase&&(touchWebHeld||pressed.has('KeyQ'));
     if(!webHeld)anchor=null;
     if(runtime>=nextAnchor){
@@ -2636,9 +2636,9 @@ async function boot(){
     if(phiStair)phiStairs.firstElementChild.textContent=phiStair.title;
     phiDoor.hidden=!nearDoor();
     phiDoor.firstChild.textContent=indoors?'Leave Phi Delta Theta ':'Enter Phi Delta Theta ';
-    walcDoor.hidden=Boolean(doorCrossing)||((indoorRoom!==walc||!import.meta.env?.PROD&&nightShift?.active)&&!nearDoor(walc));
+    walcDoor.hidden=Boolean(doorCrossing)||((indoorRoom!==walc||nightShift?.active)&&!nearDoor(walc));
     walcDoor.firstElementChild.textContent=indoors?'Leave WALC':'Enter WALC';
-    walcCouchActions.hidden=indoorRoom!==walc||Boolean(doorCrossing)||!import.meta.env?.PROD&&nightShift?.active||!walc.nearCouchNpc(position);
+    walcCouchActions.hidden=indoorRoom!==walc||Boolean(doorCrossing)||nightShift?.active||!walc.nearCouchNpc(position);
     storeDoor.hidden=!nearDoor(store);
     storeDoor.firstChild.textContent=indoors?'Leave AM:PM ':'Enter AM:PM ';
     checkoutButton.hidden=!canCheckout();
@@ -2735,7 +2735,7 @@ async function boot(){
     const sledText=slayterSled()?.statusText()||'';
     const pondText=pondInteract.statusText();
     const lionText=lionInteract.statusText();
-    const inNightShift=!import.meta.env?.PROD&&nightShift?.active;
+    const inNightShift=nightShift?.active;
     const fountainText=inNightShift?'':fountainRun.statusText();
     if(!inNightShift&&fountainRun.debugState?.().bestSeconds)passport.earn('fountain-run');
     const spPose=special.driving()?special.cabPose():null;
@@ -2794,7 +2794,7 @@ async function boot(){
     nextHud=0;
   }
   function updatePlayer(dt){
-    if(!playing||doorCrossing||!import.meta.env?.PROD&&(nightShift?.busy||shiftDistrict?.mapOpen||shiftMatch?.busy||shiftMatch?.eliminated)||story?.modal||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
+    if(!playing||doorCrossing||(nightShift?.busy||shiftDistrict?.mapOpen||shiftMatch?.busy||shiftMatch?.eliminated)||story?.modal||caught.open||ampmResult.open||paintDialog.open||phiEntry.open||shopDialog.open)return;
     if(ampmArrest!==null){
       const elapsed=runtime-ampmArrest;
       avatar.pose(0,false);
@@ -2806,7 +2806,7 @@ async function boot(){
     if(!isCaught()){
       physics(dt);
       if(doorCrossing)return;
-      if(!indoors&&!bus&&!story?.active&&(import.meta.env?.PROD||!nightShift?.active)&&!policeChase&&ampmArrest===null&&pete.phase==='quiet'&&isUnderBellTower(world.bellTower,position.x,position.y,position.z)){
+      if(!indoors&&!bus&&!story?.active&&!nightShift?.active&&!policeChase&&ampmArrest===null&&pete.phase==='quiet'&&isUnderBellTower(world.bellTower,position.x,position.y,position.z)){
         triggerBellTowerCurse();
         return;
       }
@@ -2825,7 +2825,7 @@ async function boot(){
     snowHit=Math.max(0,snowHit-dt);
     avatar.model.rotation.z=(reducedMotion?0:Math.sin(snowHit*14)*snowHit*.19)+(riding?scooterLean*.75:0);
     projectiles.update(dt);
-    if((chaseSetting.checked||bellTowerCurse)&&!indoors&&(import.meta.env?.PROD||!nightShift?.active)){
+    if((chaseSetting.checked||bellTowerCurse)&&!indoors&&!nightShift?.active){
       pete.update(dt,position,yaw,!!bus);
       if(bellTowerCurse&&pete.phase==='quiet')bellTowerCurse=false;
     }
@@ -2851,7 +2851,7 @@ async function boot(){
       return;
     }
     runtime+=dt;climate();passport.step(dt);
-    const quietCampus=!import.meta.env?.PROD&&nightShift?.active;
+    const quietCampus=nightShift?.active;
     if(indoorRoom===phi)phi.update(runtime);
     if(indoorRoom===walc)walc.update(runtime);
     const tier=materials.tier.value, evening=world.evening.value;
@@ -2915,9 +2915,9 @@ async function boot(){
     aircraft.update(dt,runtime,camera.position,evening,weather,tier,indoors);
     flyable.update(dt,runtime,camera.position,evening,weather,tier,indoors,soundSetting.checked);
     parachute.update(dt,runtime,camera.position,weather,soundSetting.checked);
-    const filming=!import.meta.env?.PROD&&nightShift?.recording&&indoorRoom===walc;
+    const filming=nightShift?.recording&&indoorRoom===walc;
     if(quietCampus&&indoorRoom===walc)walc.updateShiftIncident(runtime);
-    if(!import.meta.env?.PROD&&nightShift?.active){
+    if(nightShift?.active){
       if(filming){
         const [x,z]=nightShift.recordingTarget;
         camera.position.set(position.x,position.y+1.5,position.z);
@@ -2928,7 +2928,7 @@ async function boot(){
       shiftMatch.update(dt);
     }
     const avatarVisible=avatar.model.visible;
-    const hideAvatar=filming||!import.meta.env?.PROD&&shiftMatch?.eliminated;
+    const hideAvatar=filming||shiftMatch?.eliminated;
     if(hideAvatar)avatar.model.visible=false;
     renderer.render(scene,camera);
     if(hideAvatar)avatar.model.visible=avatarVisible;
@@ -3018,7 +3018,7 @@ async function boot(){
   status.textContent='Preparing chase visuals…';
   await pete.prepareRender(renderer,camera);
   render(0);
-  if(!import.meta.env?.PROD){
+  {
     const [{createNightShift},{createShiftDistrict},{createNightShiftMatch}]=await Promise.all([
       import('./night-shift.js'),import('./night-shift-district.js'),import('./night-shift-match.js'),
     ]);

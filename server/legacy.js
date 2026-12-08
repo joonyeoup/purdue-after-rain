@@ -1,13 +1,14 @@
 import { roomEffects } from './world-effects.js';
 import { imMatches } from './im-matches.js';
 import { DurableObject } from 'cloudflare:workers';
-import campus from './worker.js';
+import campus,{ isRoomPath } from './worker.js';
+import { createNightShiftRooms } from './night-shift-rooms.js';
 import { openRoom, roomLimit, roomMessage, roomPlayer } from './room.js';
 
 export default {
   fetch(request,env) {
     const url=new URL(request.url);
-    if (url.hostname === env.LEGACY_HOST && url.pathname !== '/room' && ['GET','HEAD'].includes(request.method)) {
+    if (url.hostname === env.LEGACY_HOST && !isRoomPath(url.pathname) && ['GET','HEAD'].includes(request.method)) {
       const destination=new URL(env.CANONICAL_ORIGIN);
       destination.pathname=url.pathname;
       destination.search=url.search;
@@ -88,5 +89,18 @@ export class CampusRoom extends DurableObject {
       this.broadcast(socket,['leave',player.id]);
     }
     if(socket.readyState===WebSocket.CLOSING)socket.close(1000);
+  }
+}
+
+
+export class NightShiftRoom extends DurableObject {
+  rooms=createNightShiftRooms();
+
+  fetch(){
+    const [client,socket]=Object.values(new WebSocketPair());
+    // Beta rounds live in memory for the lifetime of these WebSocket sessions.
+    socket.accept();
+    this.rooms.connect(socket);
+    return new Response(null,{status:101,webSocket:client});
   }
 }

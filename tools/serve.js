@@ -21,5 +21,5 @@ attachRoom(server,Number.isFinite(testClock)?()=>{
   const now=Date.now();
   roomStarted??=now;
   return testClock+now-roomStarted;
-}:Date.now,!process.argv[2]);
+}:Date.now);
 server.listen(port,'127.0.0.1',() => console.log('http://127.0.0.1:'+port));

@@ -25,6 +25,7 @@ const expected = await readFile(`dist/${bundle}`);
 const roomSources = [
   'server', legacy, 'src/chat-rules.js', 'src/climate.js', 'src/emotes.js',
   'src/majors.js', 'src/world-effects-rules.js', 'src/im-rules.js',
+  'src/night-shift-room-rules.js', 'src/night-shift-vents.js',
 ];
 const legacyTree = execFileSync('git', ['ls-tree', 'HEAD', ...roomSources], { encoding: 'utf8' });
 const legacyTag = `room-${execFileSync('git', ['hash-object', '--stdin'], {
