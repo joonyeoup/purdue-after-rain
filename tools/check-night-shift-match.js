@@ -2,85 +2,141 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {chromium} from 'playwright';
+import WebSocket from 'ws';
 
 const port=Number(process.env.CHECK_PORT)||5276;
 const server=spawn(process.execPath,['tools/serve.js'],{env:{...process.env,PORT:String(port)}});
 const address='http://127.0.0.1:'+port;
 const videoDir=process.env.SHIFT_VIDEO_DIR;
+const remotes=[];
 let browser;
+
+function remote(name){
+  const socket=new WebSocket(address.replace('http','ws')+'/night-shift-room',{origin:address});
+  const player={socket,name,send:(...packet)=>socket.send(JSON.stringify(packet))};
+  const packets=[];
+  socket.on('message',data=>{
+    const [kind,...parts]=JSON.parse(data);
+    packets.push([kind,...parts]);
+    if(kind==='hello')player.id=parts[0];
+    if(kind==='room')player.state=parts;
+  });
+  player.wait=async predicate=>{
+    for(let attempt=0;attempt<200;attempt++){
+      const match=packets.find(predicate);
+      if(match)return match;
+      await new Promise(resolve=>setTimeout(resolve,25));
+    }
+    throw Error(name+' did not receive the expected packet');
+  };
+  remotes.push(player);
+  return player;
+}
+
 try{
   await Promise.race([once(server.stdout,'data'),once(server,'exit').then(([code])=>{throw Error('Server exited '+code);})]);
   browser=await chromium.launch({channel:process.env.PLAYWRIGHT_BUNDLED?undefined:'chrome',
     args:['--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader']});
   const viewport={width:1120,height:720};
-  const players=await Promise.all(['Host','Guest'].map(async name=>{
-    const context=await browser.newContext({
-      viewport,...(videoDir?{recordVideo:{dir:videoDir,size:viewport}}:{}),
-    });
-    const page=await context.newPage();
-    page.setDefaultTimeout(35000);
-    const errors=[];
-    page.on('pageerror',error=>errors.push(error.message));
-    await page.addInitScript(()=>localStorage.setItem('purdue-quality','Low'));
-    await page.goto(address);
-    await page.getByRole('button',{name:'Campus Night Shift',exact:true}).click({timeout:90000});
-    await page.getByRole('button',{name:'Private room',exact:true}).click();
-    await page.getByLabel('Player name').fill(name);
-    return {page,context,errors};
-  }));
-  const [host,guest]=players.map(player=>player.page);
-  await host.getByRole('button',{name:'Create room'}).click();
-  await host.waitForFunction(()=>campusDebug.nightShift().match?.code);
-  const code=await host.evaluate(()=>campusDebug.nightShift().match.code);
-  await guest.getByLabel('Room code').fill(code);
-  await guest.getByRole('button',{name:'Join room'}).click();
-  await host.getByText('Code '+code+' · 2 / 8 players').waitFor();
-  await host.getByRole('button',{name:'Start round'}).click();
-  await Promise.all(players.map(({page})=>page.waitForFunction(()=>campusDebug.nightShift().match?.phase==='playing')));
-  const hostIsImpostor=await host.evaluate(()=>campusDebug.nightShift().match.role==='killer');
-  const impostor=players[hostIsImpostor?0:1];
-  const crew=players[hostIsImpostor?1:0];
-
-  await impostor.page.keyboard.press('KeyT');
-  await impostor.page.locator('#shift-room-draft').fill('Checking the WALC classroom.');
-  await impostor.page.getByRole('button',{name:'Send',exact:true}).click();
-  await impostor.page.getByRole('log').getByText(/Checking the WALC classroom/).waitFor();
-  await impostor.page.locator('#shift-room-chat').getByRole('button',{name:'Close',exact:true}).click();
-  await crew.page.keyboard.press('KeyT');
-  await crew.page.getByRole('log').getByText(/Checking the WALC classroom/).waitFor();
-  await crew.page.locator('#shift-room-chat').getByRole('button',{name:'Close',exact:true}).click();
-
-  async function place(page,x,z,lookX,lookZ){
-    await page.evaluate(([x,z,lookX,lookZ])=>{
-      campusDebug.setPosition(x,z,-61.7);
-      campusDebug.nightShiftAim(lookX,lookZ);
-      campusDebug.step(8);
-    },[x,z,lookX,lookZ]);
+  const context=await browser.newContext({
+    viewport,...(videoDir?{recordVideo:{dir:videoDir,size:viewport}}:{}),
+  });
+  const page=await context.newPage();
+  page.setDefaultTimeout(30000);
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.addInitScript(()=>localStorage.setItem('purdue-quality','Low'));
+  await page.goto(address);
+  await page.getByRole('button',{name:'Night Shift Beta',exact:true}).click({timeout:120000});
+  const lobby=page.getByRole('dialog',{name:'Night Shift lobby'});
+  await lobby.getByLabel('Player name').fill('Morgan');
+  await lobby.getByRole('button',{name:'Create room'}).click();
+  await expectVisible(lobby.getByText(/Code .+ · 1 \/ 8 players/));
+  const code=await page.locator('#shift-share-code').textContent();
+  assert.equal(await lobby.getByRole('button',{name:'Start round'}).isDisabled(),true);
+  const guests=[remote('Avery'),remote('Riley'),remote('Jordan')];
+  for(const guest of guests){
+    await guest.wait(packet=>packet[0]==='hello');
+    guest.send('join',code,guest.name);
+    await expectVisible(lobby.getByText(guest.name,{exact:true}));
   }
-  await Promise.all([
-    place(impostor.page,28.5,135,35,135),
-    place(crew.page,34,135,27,135),
-  ]);
-  await impostor.page.waitForFunction(()=>campusDebug.nightShift().match.peers===1);
-  assert.equal(await crew.page.getByRole('button',{name:'Swing hammer'}).isVisible(),false);
-  await impostor.page.keyboard.press('KeyX');
-  await impostor.page.getByText('Move closer to a crew member.').waitFor();
-  await place(crew.page,30.2,135,27,135);
-  if(videoDir)await impostor.page.waitForTimeout(1500);
-  await impostor.page.getByRole('button',{name:'Swing hammer'}).click();
-  await crew.page.getByText('Eliminated · Impostor won').waitFor();
-  await impostor.page.getByText('Crew member eliminated.').waitFor();
-  await impostor.page.getByText('Impostor won',{exact:true}).waitFor();
-  assert.equal(await crew.page.evaluate(()=>campusDebug.nightShift().match.alive),false);
-  for(const {errors} of players)assert.deepEqual(errors,[]);
+  assert.equal(await page.evaluate(()=>campusDebug.nightShift().active),false);
+  assert.equal(await page.evaluate(()=>campusDebug.walcTest().inside),false);
+  if(videoDir)await page.waitForTimeout(1700);
+  await lobby.getByRole('button',{name:'Start round'}).click();
+  await page.waitForFunction(()=>campusDebug.nightShift().match?.phase==='playing'&&campusDebug.walcTest().inside);
+  await Promise.all(guests.map(guest=>guest.wait(packet=>packet[0]==='room'&&packet[2]==='playing')));
+  const host=await page.evaluate(()=>campusDebug.nightShift().match);
+  const hostId=host.members.find(member=>member[1]==='Morgan')[0];
+  const hostIsImpostor=host.role==='killer';
+  const killer=guests.find(guest=>guest.state[5]==='killer');
+  const victim=guests.find(guest=>guest!==killer);
+  const witnesses=guests.filter(guest=>guest!==victim&&guest!==killer);
+  const impostor=hostIsImpostor?{id:hostId,name:'Morgan'}:killer;
+
+  await page.evaluate(()=>{
+    campusDebug.setPosition(28.5,135,-61.7);
+    campusDebug.nightShiftAim(35,135);
+  });
+  const positions=new Map(guests.map(guest=>[guest,34]));
+  if(killer)positions.set(killer,32);
+  positions.set(victim,36);
+  const poseTimer=setInterval(()=>{
+    for(const [guest,x] of positions)guest.send('pose','main',x,-61.7,135,0);
+  },150);
+  try{
+    await page.waitForFunction(()=>campusDebug.nightShift().match.peers===3);
+    if(hostIsImpostor){
+      await page.keyboard.press('KeyX');
+      await expectVisible(page.getByText('Move closer to a crew member.'));
+    }else{
+      killer.send('hammer',victim.id);
+      await new Promise(resolve=>setTimeout(resolve,300));
+      assert.equal(await page.evaluate(()=>campusDebug.nightShift().match.phase),'playing');
+      assert.equal(await page.getByRole('button',{name:'Swing hammer'}).isVisible(),false);
+    }
+    positions.set(victim,hostIsImpostor?30.1:33.3);
+    await page.waitForTimeout(videoDir?1500:480);
+    if(hostIsImpostor)await page.getByRole('button',{name:'Swing hammer'}).click();
+    else killer.send('hammer',victim.id);
+    const meeting=page.getByRole('dialog',{name:'Elimination meeting'});
+    await expectVisible(meeting.getByText(new RegExp(victim.name+' was eliminated')));
+    await victim.wait(packet=>packet[0]==='room'&&packet[2]==='meeting'&&packet[7]===false);
+    victim.send('vote',impostor.id);
+    victim.send('chat','Spectator-only test');
+    const witness=witnesses[0];
+    witness.send('chat','I saw the hammer by the WALC stairs.');
+    await expectVisible(meeting.getByRole('log').getByText(/I saw the hammer/));
+    assert.equal(await meeting.getByRole('log').getByText(/Spectator-only test/).count(),0);
+    await meeting.locator('#shift-room-draft').fill('Let’s vote before the timer runs out.');
+    await meeting.getByRole('button',{name:'Send',exact:true}).click();
+    await witness.wait(packet=>packet[0]==='chat'&&packet[2].includes('before the timer'));
+    if(videoDir)await page.waitForTimeout(1300);
+    await meeting.getByRole('button',{name:hostIsImpostor?'Skip vote':impostor.name,exact:true}).click();
+    await expectVisible(meeting.getByText(/Your vote is locked/));
+    await expectVisible(meeting.getByText(/1 \/ 3 votes/));
+    if(videoDir)await page.waitForTimeout(1100);
+    for(const witness of witnesses)witness.send('vote',impostor.id);
+    if(killer)killer.send('vote','skip');
+    await expectVisible(meeting.getByText(impostor.name+' was voted out. The impostor was caught.'));
+    await page.waitForFunction(()=>campusDebug.nightShift().match.winner==='crew');
+  }finally{
+    clearInterval(poseTimer);
+  }
+  assert.deepEqual(errors,[]);
   if(videoDir){
-    await impostor.page.waitForTimeout(2000);
-    const recording=impostor.page.video();
-    await Promise.all(players.map(({context})=>context.close()));
-    await recording.saveAs(videoDir+'/impostor-full.webm');
+    await page.waitForTimeout(1300);
+    const recording=page.video();
+    await context.close();
+    await recording.saveAs(videoDir+'/night-shift-beta-full.webm');
   }
-  console.log('Private room, both roles, text chat, range check, hammer attack, and elimination passed');
+  console.log('Pre-spawn lobby, room code, range check, elimination meeting, text chat, private ballot and crew victory passed');
 }finally{
-  await browser?.close();
+  for(const {socket} of remotes)socket.terminate();
   server.kill();
+  await browser?.close();
+}
+
+async function expectVisible(locator){
+  await locator.waitFor({state:'visible'});
 }

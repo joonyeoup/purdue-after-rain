@@ -261,14 +261,17 @@ export function createNightShift({scene,canvas,position,headingForCart,zone,open
   }
   nearbyButton.onclick=interact;
   modal.addEventListener('close',()=>{video.pause();work.close();});
-  document.querySelector('#shift-start').onclick=()=>{
+  function start(){
+    if(active)return;
     active=true;
     startedAt=performance.now();
     panel.hidden=false;
     updateList();
     onStart();
-  };
+  }
+  document.querySelector('#shift-start').onclick=start;
   return {
+    start,
     get active(){return active;},
     get busy(){return Boolean(recording)||modal.open;},
     get recording(){return Boolean(recording);},

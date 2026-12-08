@@ -1,7 +1,7 @@
 import { randomInt,randomUUID } from 'node:crypto';
 import { chatInterval,chatText } from '../src/chat-rules.js';
 
-const roomCap=8,attackRange=2.4,roundTime=8*60*1000;
+const roomCap=8,roomMin=3,attackRange=2.4,roundTime=8*60*1000,meetingTime=45_000;
 const zones=new Set(['outdoors','transition','main','upper','third','basement','mechanical','brown','stewart','union','passage']);
 
 function cleanName(name){
@@ -17,16 +17,64 @@ export function attachNightShiftRooms(wss,now=Date.now){
     for(const peer of room.members.values())send(peer,packet);
   }
   function roster(room){
+    const members=[...room.members.values()].map(p=>[p.id,p.name,p.alive]);
     for(const peer of room.members.values()){
       send(peer,['room',room.code,room.phase,peer.id===room.host,room.members.size,
-        room.winner,peer.role,peer.alive]);
+        room.winner,peer.role,peer.alive,members]);
     }
   }
   function finish(room,winner){
-    if(room.phase!=='playing')return;
-    room.phase='ended';room.winner=winner;
+    room.phase='ended';room.winner=winner;room.meeting=null;
     clearTimeout(room.timer);
     roster(room);
+  }
+  function resume(room){
+    room.phase='playing';
+    room.deadline=now()+room.remaining;
+    room.timer=setTimeout(()=>finish(room,'crew'),room.remaining);
+    room.timer.unref();
+    roster(room);
+  }
+  function beginMeeting(room,target){
+    clearTimeout(room.timer);
+    room.remaining=Math.max(0,room.deadline-now());
+    room.phase='meeting';
+    room.meeting={victim:target.name,deadline:now()+meetingTime,votes:new Map()};
+    room.timer=setTimeout(()=>resolveMeeting(room),meetingTime);
+    room.timer.unref();
+    roster(room);
+    updateMeeting(room);
+  }
+  function updateMeeting(room){
+    const {victim,deadline,votes}=room.meeting;
+    const candidates=[...room.members.values()].filter(p=>p.alive).map(p=>[p.id,p.name]);
+    if(votes.size>=candidates.length){resolveMeeting(room);return;}
+    for(const peer of room.members.values()){
+      send(peer,['meeting',victim,Math.max(0,deadline-now()),candidates,votes.size,votes.get(peer.id)??null]);
+    }
+  }
+  function resolveMeeting(room){
+    if(!room.meeting)return;
+    clearTimeout(room.timer);
+    const counts=new Map();
+    for(const vote of room.meeting.votes.values())counts.set(vote,(counts.get(vote)??0)+1);
+    const ranked=[...counts].sort((a,b)=>b[1]-a[1]);
+    const [choice,top]=ranked[0]??['skip',0];
+    const ejected=top>(ranked[1]?.[1]??0)&&choice!=='skip'?room.members.get(choice):null;
+    if(ejected)ejected.alive=false;
+    room.meeting=null;
+    broadcast(room,['verdict',ejected?.name??null,ejected?.role==='killer']);
+    if(ejected)broadcast(room,['left',ejected.id]);
+    if(ejected?.role==='killer')finish(room,'crew');
+    else if(![...room.members.values()].some(p=>p.alive&&p.role==='crew'))finish(room,'killer');
+    else resume(room);
+  }
+  function vote(peer,choice){
+    const room=peer.room;
+    if(!room.meeting||!peer.alive||room.meeting.votes.has(peer.id)||choice===peer.id)return;
+    if(choice!=='skip'&&!room.members.get(choice)?.alive)return;
+    room.meeting.votes.set(peer.id,choice);
+    updateMeeting(room);
   }
   function leave(peer){
     const room=peer.room;
@@ -34,10 +82,18 @@ export function attachNightShiftRooms(wss,now=Date.now){
     room.members.delete(peer.id);peer.room=null;
     if(!room.members.size){clearTimeout(room.timer);rooms.delete(room.code);return;}
     if(peer.id===room.host)room.host=room.members.keys().next().value;
-    if(room.phase==='playing'&&peer.role==='killer')finish(room,'crew');
-    if(room.phase==='playing'&&![...room.members.values()].some(p=>p.role==='crew'&&p.alive))finish(room,'killer');
     broadcast(room,['left',peer.id]);
+    if(room.phase==='playing'||room.phase==='meeting'){
+      if(peer.role==='killer'){finish(room,'crew');return;}
+      if(![...room.members.values()].some(p=>p.role==='crew'&&p.alive)){finish(room,'killer');return;}
+    }
     roster(room);
+    if(room.meeting){
+      for(const [voter,choice] of room.meeting.votes){
+        if(voter===peer.id||choice===peer.id)room.meeting.votes.delete(voter);
+      }
+      updateMeeting(room);
+    }
   }
   function join(peer,request,name){
     if(peer.room){send(peer,['notice','Leave your current room first.']);return;}
@@ -51,30 +107,32 @@ export function attachNightShiftRooms(wss,now=Date.now){
     }else if(typeof request==='string'&&/^[A-Z0-9]{5}$/.test(request)){
       room=rooms.get(request);
     }
-    if(!room||room.phase==='playing'||room.members.size>=roomCap){
+    if(!room||!['lobby','ended'].includes(room.phase)||room.members.size>=roomCap){
       send(peer,['notice','That room is unavailable. Check the code or wait for the next round.']);return;
     }
-    peer.name=cleanName(name)||'Boiler '+(room.members.size+1);
+    const base=cleanName(name)||'Boiler';
+    peer.name=base;
+    for(let suffix=2;[...room.members.values()].some(p=>p.name.toLowerCase()===peer.name.toLowerCase());suffix++){
+      peer.name=base+' '+suffix;
+    }
     peer.room=room;peer.pose=null;peer.role=null;peer.alive=true;peer.lastSwing=0;
     room.members.set(peer.id,peer);
     roster(room);
   }
   function start(peer){
     const room=peer.room;
-    if(!room||peer.id!==room.host||room.phase==='playing')return;
-    if(room.members.size<2){send(peer,['notice','At least two players are needed for a hammer round.']);return;}
+    if(!room||peer.id!==room.host||!['lobby','ended'].includes(room.phase))return;
+    if(room.members.size<roomMin){send(peer,['notice','At least three players are needed.']);return;}
     const players=[...room.members.values()],killer=players[randomInt(players.length)];
     for(const player of players){
-      player.role=player===killer?'killer':'crew';player.alive=true;player.lastSwing=-Infinity;
+      player.role=player===killer?'killer':'crew';player.alive=true;player.lastSwing=-Infinity;player.pose=null;
     }
-    room.phase='playing';room.winner=null;
-    room.timer=setTimeout(()=>finish(room,'crew'),roundTime);
-    room.timer.unref();
-    roster(room);
+    room.winner=null;room.remaining=roundTime;
+    resume(room);
   }
   function pose(peer,packet,time){
     const [,zone,x,y,z,heading]=packet;
-    if(packet.length!==6||!zones.has(zone)||![x,y,z,heading].every(Number.isFinite)||
+    if(peer.room.phase!=='playing'||packet.length!==6||!zones.has(zone)||![x,y,z,heading].every(Number.isFinite)||
       Math.abs(x)>1200||y< -90||y>100||Math.abs(z)>600||Math.abs(heading)>Math.PI||time-peer.poseAt<90)return;
     const room=peer.room;
     const previousZone=peer.pose?.zone;
@@ -99,8 +157,8 @@ export function attachNightShiftRooms(wss,now=Date.now){
     for(const player of room.members.values()){
       if(player.pose?.zone===from.zone||player===peer||player===target)send(player,['hammer',peer.id,target.id]);
     }
-    roster(room);
     if(![...room.members.values()].some(p=>p.role==='crew'&&p.alive))finish(room,'killer');
+    else beginMeeting(room,target);
   }
   function receive(peer,data,binary){
     if(binary)return;
@@ -115,6 +173,7 @@ export function attachNightShiftRooms(wss,now=Date.now){
     if(kind==='leave'){leave(peer);return;}
     if(!peer.room)return;
     if(kind==='start'){start(peer);return;}
+    if(kind==='vote'&&typeof value==='string'){vote(peer,value);return;}
     if(kind==='pose'){pose(peer,packet,time);return;}
     if(kind==='hammer'&&typeof value==='string'){strike(peer,value,time);return;}
     if(kind==='chat'&&time-peer.chatAt>=chatInterval){
@@ -122,7 +181,7 @@ export function attachNightShiftRooms(wss,now=Date.now){
       if(!line)return;
       peer.chatAt=time;
       for(const member of peer.room.members.values()){
-        if(peer.room.phase!=='playing'||peer.alive||!member.alive)send(member,['chat',peer.name,line]);
+        if(!['playing','meeting'].includes(peer.room.phase)||peer.alive===member.alive)send(member,['chat',peer.name,line]);
       }
     }
   }

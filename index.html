@@ -17,9 +17,34 @@
 <p>Cross campus on foot, swing above State Street, or catch the bus down to the Levee.</p>
 <label class="major-choice" for="title-major">Your major<select id="title-major"></select></label>
 <div class="title-character-row"><button id="title-character" type="button">Customize character <span id="title-character-summary"></span></button></div>
-<div class="play-options"><button id="play" class="primary" disabled>Explore campus</button><button id="play-online" disabled>Play online</button><!-- night-shift-dev --><button id="shift-start" type="button" disabled>Campus Night Shift</button><!-- /night-shift-dev --><!-- story-dev --><button id="story-start" disabled>Story Mode</button><!-- /story-dev --></div>
+<div class="play-options"><button id="play" class="primary" disabled>Explore campus</button><button id="play-online" disabled>Play online</button><!-- night-shift-dev --><button id="shift-start" type="button" disabled>Campus Night Shift</button><button id="shift-beta" type="button" disabled>Night Shift Beta</button><!-- /night-shift-dev --><!-- story-dev --><button id="story-start" disabled>Story Mode</button><!-- /story-dev --></div>
 <div id="loading" role="status"><progress max="100" value="5"></progress><span>Preparing campus…</span></div>
 </main>
+<!-- night-shift-dev -->
+<dialog id="shift-lobby" aria-labelledby="shift-lobby-title">
+  <div class="dialog-head"><div><small class="shift-beta-label">PRIVATE BETA</small><h2 id="shift-lobby-title">Night Shift lobby</h2></div><button type="button" data-close>Close</button></div>
+  <p id="shift-room-message" role="status"></p>
+  <div id="shift-lobby-setup">
+    <label>Player name <input id="shift-room-name" maxlength="22" autocomplete="off"></label>
+    <div class="dialog-actions">
+      <button id="shift-room-create" type="button" class="primary">Create room</button>
+    </div>
+    <div class="shift-join-row">
+      <label>Room code <input id="shift-room-code" maxlength="5" autocomplete="off" spellcheck="false"></label>
+      <button id="shift-room-join" type="button">Join room</button>
+    </div>
+  </div>
+  <section id="shift-lobby-waiting" hidden aria-label="Room roster">
+    <div class="shift-lobby-code"><span>Room code</span><strong id="shift-share-code"></strong></div>
+    <ol id="shift-lobby-roster"></ol>
+    <p id="shift-lobby-hint"></p>
+    <div class="dialog-actions">
+      <button id="shift-room-start" type="button" class="primary" hidden>Start round</button>
+      <button id="shift-room-leave" type="button">Leave room</button>
+    </div>
+  </section>
+</dialog>
+<!-- /night-shift-dev -->
 <section id="hud" hidden aria-label="Campus status">
 <!-- night-shift-dev -->
 <aside id="night-shift" aria-label="Night Shift work orders" hidden>
@@ -38,20 +63,13 @@
   <p id="shift-match-status" role="status" hidden></p>
   <p id="shift-match-feedback" role="status"></p>
 </aside>
-<dialog id="shift-lobby" aria-labelledby="shift-lobby-title">
-  <div class="dialog-head"><h2 id="shift-lobby-title">Private Night Shift room</h2><button type="button" data-close>Close</button></div>
-  <p id="shift-room-message" role="status"></p>
-  <label>Player name <input id="shift-room-name" maxlength="22" autocomplete="off"></label>
-  <label>Room code <input id="shift-room-code" maxlength="5" autocomplete="off" spellcheck="false"></label>
-  <div class="dialog-actions">
-    <button id="shift-room-create" type="button">Create room</button>
-    <button id="shift-room-join" type="button">Join room</button>
-    <button id="shift-room-start" type="button" hidden>Start round</button>
-    <button id="shift-room-leave" type="button" hidden>Leave room</button>
-  </div>
-</dialog>
 <dialog id="shift-room-chat" aria-labelledby="shift-room-chat-title">
-  <div class="dialog-head"><h2 id="shift-room-chat-title">Night Shift room chat</h2><button type="button" data-close>Close</button></div>
+  <div class="dialog-head"><h2 id="shift-room-chat-title">Night Shift room chat</h2><button id="shift-chat-close" type="button" data-close>Close</button></div>
+  <section id="shift-meeting" hidden aria-label="Vote for the impostor">
+    <p id="shift-meeting-summary" role="status"></p>
+    <p id="shift-meeting-clock"></p>
+    <div id="shift-ballot" class="dialog-actions"></div>
+  </section>
   <ol id="shift-room-log" role="log" aria-label="Room messages"></ol>
   <form id="shift-room-form">
     <input id="shift-room-draft" aria-label="Message" maxlength="160" autocomplete="off" autofocus>

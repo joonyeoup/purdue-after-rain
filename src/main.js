@@ -1456,7 +1456,7 @@ async function boot(){
   $('#settings-button').addEventListener('click',()=>open(settings));
   function openCampusMap(){
     if(!import.meta.env?.PROD&&nightShift?.active){
-      if(!doorCrossing&&!nightShift.busy)shiftDistrict.showMap();
+      if(!doorCrossing&&!nightShift.busy&&!shiftMatch?.busy)shiftDistrict.showMap();
     }else open(dialogMap);
   }
   $('#map-button').addEventListener('click',openCampusMap);
@@ -2944,7 +2944,7 @@ async function boot(){
       main:'First floor',upper:'Second floor',third:'Third floor',basement:'Basement',
     })[walc.level],level:walc.level}:indoorRoom;
     shiftDistrict=createShiftDistrict({scene,ground:world.ground,position,room:shiftRoom,open,walc,
-      canCross:()=>playing&&grounded&&!doorCrossing&&!nightShift?.busy&&!shiftMatch?.eliminated&&!document.querySelector('dialog[open]'),
+      canCross:()=>playing&&grounded&&!doorCrossing&&!nightShift?.busy&&!shiftMatch?.eliminated&&!shiftMatch?.busy&&!document.querySelector('dialog[open]'),
       cross(port,room,[x,z],[lookX,lookZ]){
         const [dx,dz]=port.direction;
         const angle=Math.atan2(lookX-x,z-lookZ);
@@ -2969,7 +2969,16 @@ async function boot(){
       },
     });
     const shiftZone=()=>doorCrossing?'transition':indoorRoom===walc?walc.level:indoorRoom?.id??'outdoors';
-    shiftMatch=createNightShiftMatch({scene,avatar,position,zone:shiftZone,open,clear,blocked});
+    shiftMatch=createNightShiftMatch({scene,avatar,position,zone:shiftZone,open,clear,blocked,
+      launch(restart){
+        if(!nightShift.active)nightShift.start();
+        else if(restart){
+          if(indoorRoom?.model)indoorRoom.model.visible=false;
+          finishDoorCrossing();
+          crossDoor(walc,true);
+        }
+      },
+    });
     nightShift=createNightShift({scene,canvas,position,headingForCart:()=>avatar.model.rotation.y,zone:shiftZone,open,
       onStart(){
         start(false);
@@ -2990,6 +2999,7 @@ async function boot(){
       submitReport:()=>walc.fileCouchReport(),
     });
     $('#shift-start').disabled=false;
+    $('#shift-beta').disabled=false;
   }
   progress.value=100;status.textContent='Campus ready';play.disabled=false;playOnline.disabled=false;clearTimeout(timeout);
   if(import.meta.env?.STORY!==false)$('#story-start').disabled=false;
