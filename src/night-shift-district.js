@@ -16,8 +16,8 @@ export const shiftBuildings=[
   {id:'union',name:'Purdue Memorial Union',outside:[214,470],direction:[0,-1],base:[870,116],alternate:{outside:[228.3,450.5],direction:[0,-1]},
     station:'inventory',taskRoom:'Closing inventory',sideRoom:'Union lounge',wall:'#705349',floor:'#b4a28a',tunnel:true},
 ];
-const walcAlternate={outside:[20.65,148.8],direction:[1,0]};
-const walcAlternateExit={label:'Exit to campus · west doors',at:[23.9,148.8],direction:[-1,0],out:walcAlternate};
+const walcAlternate={outside:[20.95,120.3],direction:[1,0]};
+const walcAlternateExit={label:'Exit to campus · west doors',at:[23.9,120.3],direction:[-1,0],out:walcAlternate};
 export const shiftRoomFloor=-80;
 export const shiftStations=Object.fromEntries(shiftBuildings.map(({station,id,base:[x,z],name})=>
   [station,{at:[id,x-3.6,z-5.2],name}]));
@@ -308,7 +308,7 @@ export function createShiftDistrict({scene,ground,position,room,cross,canCross,o
       const {outside:[x,z],direction:[dx,dz]}=target.out;
       return cross(target,null,[x,z],[x-dx*5,z-dz*5]);
     }
-    if(target.to==='walc')return cross(target,walc,[25.1,148.8],[38,148.8]);
+    if(target.to==='walc')return cross(target,walc,[25.1,120.3],[38,120.3]);
     const next=getRoom(target.to);
     if(target.alternate)return cross(target,next,next.alternateSpawn,next.alternateLook);
     if(target.end){
