@@ -168,7 +168,7 @@ try{
 
   const walkable=await page.evaluate(()=>{
     const block=(x,z)=>campusDebug.nightShiftBlocked(x,z);
-    const step=5, start=[0,10], visited=new Map([[start.join(','),0]]), queue=[start];
+    const step=3, start=[0,10], visited=new Map([[start.join(','),0]]), queue=[start];
     for(let i=0;i<queue.length;i++){
       const [x,z]=queue[i],distance=visited.get(queue[i].join(','));
       for(const [dx,dz] of [[step,0],[-step,0],[0,step],[0,-step]]){
@@ -179,11 +179,15 @@ try{
       }
     }
     return {
-      wall:[[-66,20],[241,20],[268,400],[214,486]].every(([x,z])=>block(x,z)),
-      buildings:campusDebug.nightShift().buildings.map(({name,outside:[x,z]})=>({
-        name,doorUnblocked:!block(x,z),
-        nearRoute:queue.some(([px,pz])=>Math.hypot(x-px,z-pz)<8),
-      })),
+      wall:[[-66,20],[241,20],[268,400],[214,486],[-24,255],[42,241],[71,375],[203,380],[247,459]].every(([x,z])=>block(x,z)),
+      buildings:campusDebug.nightShift().buildings.flatMap(({name,outside,alternate})=>[outside,alternate.outside].map(([x,z])=>({
+        name,door:[x,z],doorUnblocked:!block(x,z),
+        nearRoute:queue.some(([px,pz])=>{
+          const distance=Math.hypot(x-px,z-pz);
+          if(distance>=6)return false;
+          return [.25,.5,.75].every(t=>!block(x+(px-x)*t,z+(pz-z)*t));
+        }),
+      }))),
       toUnion:Math.min(...queue.filter(([x,z])=>Math.hypot(214-x,470-z)<8).map(point=>visited.get(point.join(',')))),
     };
   });
@@ -191,7 +195,7 @@ try{
   assert.equal(walkable.wall,true);
   assert.ok(walkable.buildings.every(door=>door.doorUnblocked&&door.nearRoute),JSON.stringify(walkable.buildings));
   assert.ok(walkable.toUnion>400&&walkable.toUnion<720,JSON.stringify(walkable));
-  console.log('Walkable fountain–Union route',walkable.toUnion,'m on 5 m grid');
+  console.log('Walkable fountain–Union route',walkable.toUnion,'m on 3 m grid');
   // The normal title and map travel hooks cannot bypass the district bounds.
   await page.keyboard.press('KeyM');
   const districtMap=page.getByRole('dialog',{name:'Night Shift district'});
