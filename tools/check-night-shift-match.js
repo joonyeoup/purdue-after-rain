@@ -76,7 +76,7 @@ try{
   if(videoDir){
     await impostor.page.waitForTimeout(2000);
     const recording=impostor.page.video();
-    await impostor.context.close();
+    await Promise.all(players.map(({context})=>context.close()));
     await recording.saveAs(videoDir+'/impostor-full.webm');
   }
   console.log('Private room, both roles, text chat, range check, hammer attack, and elimination passed');
