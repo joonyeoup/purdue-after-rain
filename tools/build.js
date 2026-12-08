@@ -55,7 +55,7 @@ let html=(await readFile('index.html','utf8'))
 for(const [file,meta] of Object.entries(result.metafile.outputs)){
   if(meta.entryPoint)html=html.replace('./'+meta.entryPoint,'./'+file.replace('dist/',''));
   if(Object.entries(meta.inputs).some(([input,{bytesInOutput}])=>bytesInOutput&&
-      /^(labs\/|tools\/|src\/(?:story[^/]*|lecture-room|night-shift)\.)/.test(input)))throw Error('Development files entered the build.');
+      /^(labs\/|tools\/|src\/(?:story[^/]*|lecture-room|night-shift[^/]*)\.)/.test(input)))throw Error('Development files entered the build.');
   if((await readFile(file,'utf8')).includes('campusDebug'))throw Error('Development controls entered the build.');
 }
 await writeFile('dist/index.html',html);

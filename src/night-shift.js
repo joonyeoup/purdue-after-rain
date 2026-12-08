@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { shiftRoomFloor,shiftStations } from './night-shift-district.js';
 
 const floorNames={main:'First floor',upper:'Second floor',third:'Third floor'};
 const heights={main:-62,upper:-56.90,third:-50.15};
@@ -33,6 +34,19 @@ const jobs=[
     brief:'The display reads 38 dB. The shift sheet marks readings below 45 dB as acceptable.',
     steps:[['Log the reading.','38 dB · within limit','38 dB · above limit','45 dB · within limit']]},
   {id:'cart',title:'Return the book cart',station:cartStart},
+  {id:'bench',title:'Check the training bench',station:shiftStations.bench.at,
+    brief:'The bench log reads “Meter A · PASS, Meter B · FAIL, Meter C · PASS”.',
+    steps:[['Which instrument needs to be logged for service?','Meter B','Meter C','Meter A']]},
+  {id:'lab-kit',title:'Return a lab kit',station:shiftStations['lab-kit'].at,
+    brief:'The checkout slip says “Blue sensor kit · Shelf 2”.',
+    steps:[['Select the kit on the slip.','Blue sensor kit','Green jumper kit','Red battery kit'],
+      ['Choose its return shelf.','Shelf 2','Shelf 1','Shelf 3']]},
+  {id:'events',title:'Verify the event booking',station:shiftStations.events.at,
+    brief:'The facilities sheet reserves room S-104 for the student showcase.',
+    steps:[['Which room should receive the setup cart?','S-104','S-210','S-140']]},
+  {id:'inventory',title:'Close out Union inventory',station:shiftStations.inventory.at,
+    brief:'The closing count is twelve table signs, six trays, and one missing radio.',
+    steps:[['Which line needs a follow-up?','Missing radio','Twelve table signs','Six trays']]},
   {id:'report',title:'Report the couch incident',station:couch},
 ];
 
@@ -62,7 +76,7 @@ function projectorRig(){
   return model;
 }
 
-export function createNightShift({scene,canvas,position,headingForCart,walc,inside,open,prepareRecording,submitReport,onStart}){
+export function createNightShift({scene,canvas,position,headingForCart,zone,open,prepareRecording,submitReport,onStart}){
   const panel=document.querySelector('#night-shift');
   const modal=document.querySelector('#shift-work');
   const list=panel.querySelector('ul');
@@ -104,7 +118,7 @@ export function createNightShift({scene,canvas,position,headingForCart,walc,insi
   const stationFor=job=>job.id==='report'&&clip?desk:job.id==='cart'&&carrying?cartEnd:job.station;
   function nearby(job){
     const [floor,x,z]=stationFor(job);
-    return inside()&&walc.level===floor&&Math.hypot(position.x-x,position.z-z)<1.65;
+    return zone()===floor&&Math.hypot(position.x-x,position.z-z)<1.65;
   }
   function pendingAtPlayer(){
     const incident=jobs.at(-1);
@@ -115,6 +129,7 @@ export function createNightShift({scene,canvas,position,headingForCart,walc,insi
     if(job.id==='report')return clip?'Second floor · admin desk':'Third floor · couches';
     if(job.id==='cart')return carrying?'Second floor · cart return':'First floor · book cart';
     if(job.id==='projector')return 'First floor · west classroom door';
+    if(shiftStations[job.id])return shiftStations[job.id].name;
     return floorNames[job.station[0]];
   }
   function updateList(){
@@ -239,29 +254,31 @@ export function createNightShift({scene,canvas,position,headingForCart,walc,insi
     get active(){return active;},
     get busy(){return Boolean(recording)||modal.open;},
     get recording(){return Boolean(recording);},
+    interact,
     recordingTarget:[59.99,137.1],
     update(dt){
       if(!active)return;
       if(recording){
-        if(!inside())recording.failed=true;
+        if(zone()!=='third')recording.failed=true;
         recording.remaining-=dt;
         if(recording.failed||recording.remaining<=0)stopVideo();
       }
-      const job=inside()&&!recording?pendingAtPlayer():null;
+      const currentZone=zone();
+      const job=!recording?pendingAtPlayer():null;
       nearbyButton.hidden=!job;
       if(job)nearbyButton.textContent=job.id==='report'&&clip?'Show video to admin':job.title;
       // Highlight the nearest unfinished station on the current floor.
       let closest=null,distance=Infinity;
       for(const work of jobs){
         const [floor,x,z]=stationFor(work);
-        if(!inside()||floor!==walc.level||receipts.has(work.id))continue;
+        if(floor!==currentZone||receipts.has(work.id))continue;
         const d=Math.hypot(position.x-x,position.z-z);
         if(d<distance){distance=d;closest=[floor,x,z];}
       }
       marker.visible=Boolean(closest)&&!recording;
-      if(closest)marker.position.set(closest[1],heights[closest[0]]+.045,closest[2]);
+      if(closest)marker.position.set(closest[1],(heights[closest[0]]??shiftRoomFloor)+.045,closest[2]);
       const cartStation=receipts.has('cart')?cartEnd:cartStart;
-      cart.visible=inside()&&(carrying||walc.level===cartStation[0]);
+      cart.visible=carrying||currentZone===cartStation[0];
       if(carrying){
         const heading=headingForCart();
         cart.rotation.y=heading;
@@ -270,7 +287,7 @@ export function createNightShift({scene,canvas,position,headingForCart,walc,insi
         cart.rotation.y=0;
         cart.position.set(cartStation[1]+.65,heights[cartStation[0]],cartStation[2]+.25);
       }
-      projector.visible=inside()&&walc.level==='main';
+      projector.visible=currentZone==='main';
     },
     debug:()=>({active,carrying,hasClip:Boolean(clip),recording:Boolean(recording),
       cartPosition:cart.position.toArray(),projectorVisible:projector.visible,

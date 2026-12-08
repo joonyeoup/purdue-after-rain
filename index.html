@@ -24,11 +24,19 @@
 <!-- night-shift-dev -->
 <aside id="night-shift" aria-label="Night Shift work orders" hidden>
   <strong>Campus Night Shift</strong>
+  <p id="shift-zone"></p>
   <p id="shift-summary" role="status"></p>
   <details><summary>Work orders</summary><ul></ul></details>
   <button id="shift-interact" type="button" hidden></button>
+  <button id="shift-door" type="button" hidden>Use entrance <kbd>I</kbd></button>
   <p id="shift-rec" role="status" hidden>● Recording video…</p>
 </aside>
+<dialog id="shift-map" aria-labelledby="shift-map-title">
+  <div class="dialog-head"><h2 id="shift-map-title">Night Shift district</h2><button type="button" data-close>Close</button></div>
+  <p id="shift-map-location"></p>
+  <canvas id="shift-map-canvas" width="560" height="524" aria-label="Map of the playable Engineering Mall to PMU district"></canvas>
+  <p>Gold outline marks the boundary. The dashed line marks the Stewart–PMU lower passage. Use <kbd>I</kbd> at a signed entrance.</p>
+</dialog>
 <dialog id="shift-work" aria-labelledby="shift-work-title">
   <div class="dialog-head"><h2 id="shift-work-title"></h2><button type="button" data-close>Close</button></div>
   <p id="shift-detail"></p>
@@ -122,6 +130,7 @@
     <button id="sports-leave" type="button">Leave Game <kbd>F</kbd></button>
   </div>
 </aside>
+<!-- night-shift-dev --><div id="shift-controls"><span><kbd>W A S D</kbd> Move</span><span><kbd>DRAG</kbd> Look</span><span><kbd>SHIFT</kbd> Run</span><span><kbd>I</kbd> Doors</span><span><kbd>E</kbd> Work order</span><span><kbd>M</kbd> Map</span></div><!-- /night-shift-dev -->
 <div id="controls"><span><kbd>W A S D</kbd> Move</span><span><kbd>CLICK / DRAG</kbd> Look</span><span><kbd>SHIFT</kbd> Run</span><span><kbd>SPACE</kbd> <span id="jump-hint">Jump</span><span id="brake-hint">Brake</span></span><span id="web-hint"><kbd>HOLD Q</kbd> Web</span><span id="transit-hint"><kbd>E</kbd> Bus / Train</span><span id="stairs-hint"><kbd>E</kbd> Stairs</span><span><kbd>R</kbd> Scooter</span><span><kbd>F</kbd> POV</span><span><kbd>O</kbd> Photo</span><span id="throw-hint" hidden><kbd>X</kbd> Throw snowball</span></div>
 <details id="emote-menu">
   <summary>Emotes</summary>
